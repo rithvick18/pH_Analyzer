@@ -362,7 +362,7 @@ class _CalibrationProfileEditorState extends State<CalibrationProfileEditor> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const Text(
-            'Add at least two distinct, ascending known pH points. The first and last points must match the supported range. Measure reference paper for each photo when possible; otherwise the fixed reference RGB 245, 245, 240 is used.',
+            'Add at least two distinct, ascending known pH points. The first and last points must match the supported range. Measure reference paper in each photo, or enter measured reference RGB values.',
           ),
           for (var i = 0; i < points.length; i++)
             Card(
@@ -428,9 +428,7 @@ class _CalibrationPointDialogState extends State<CalibrationPointDialog> {
     );
     reference = List.generate(
       3,
-      (i) => TextEditingController(
-        text: (widget.initial?.bgRgb[i] ?? [245, 245, 240][i]).toString(),
-      ),
+      (i) => TextEditingController(text: widget.initial?.bgRgb[i].toString()),
     );
   }
 

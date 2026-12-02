@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -11,6 +12,9 @@ val signingFile = rootProject.file("key.properties")
 if (signingFile.exists()) signingFile.inputStream().use { signingProperties.load(it) }
 val releaseApplicationId = providers.environmentVariable("PH_APPLICATION_ID").orNull
 val unsignedValidation = providers.environmentVariable("PH_UNSIGNED_VALIDATION").orNull == "true"
+val geminiResearch = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(',').filter { it.isNotEmpty() }
+    .any { String(Base64.getDecoder().decode(it), Charsets.UTF_8) == "PH_GEMINI_RESEARCH=true" }
 val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
     .all { !signingProperties.getProperty(it).isNullOrBlank() }
 
@@ -29,6 +33,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["phAppLabel"] = if (geminiResearch) "pH Analyzer Research" else "pH Analyzer"
     }
     signingConfigs {
         if (hasReleaseSigning) {
@@ -45,6 +50,9 @@ android {
             signingConfig = if (!unsignedValidation && hasReleaseSigning) signingConfigs.getByName("production") else null
         }
     }
+    sourceSets.getByName("release").manifest.srcFile(
+        if (geminiResearch) "src/research/AndroidManifest.xml" else "src/offline/AndroidManifest.xml"
+    )
 }
 
 // Compile-only CI builds may be unsigned. Normal release builds must never use debug keys.
@@ -55,6 +63,9 @@ val validateProductionRelease = tasks.register("validateProductionRelease") {
                 "Set PH_APPLICATION_ID to your registered production application ID."
             }
             check(hasReleaseSigning) { "Configure android/key.properties with your production signing key." }
+            check(!geminiResearch || releaseApplicationId?.endsWith(".research") == true) {
+                "Build the adult research APK with a separate PH_APPLICATION_ID ending in .research."
+            }
         }
     }
 }

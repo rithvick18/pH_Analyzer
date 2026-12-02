@@ -7,6 +7,7 @@ import '../services/history_service.dart';
 import '../services/ph_analyzer.dart';
 import 'package:image/image.dart' as image;
 import '../theme/lab_theme.dart';
+import '../widgets/measurement_record_tile.dart';
 
 Map<String, dynamic> _readImageDimensionsHistory(Map<String, dynamic> params) {
   var decoded = PHAnalyzer.loadAndNormalizeImage(params['path'] as String);
@@ -90,8 +91,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
         false;
   }
 
-  Color _getPhColor(double ph) => LabTheme.getPhColor(ph);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -169,210 +168,100 @@ class _HistoryScreenState extends State<HistoryScreen> {
             )
           : _records.isEmpty
           ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.history_toggle_off,
-                    size: 72,
-                    color: Colors.grey.withValues(alpha: 0.5),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No saved predictions yet',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Saved edge-computing readings will appear here.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.grey,
-                    ),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'No saved measurements yet.',
+                  style: theme.textTheme.bodyLarge,
+                ),
               ),
             )
-          : ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              itemCount: _records.length,
-              itemBuilder: (context, index) {
-                final record = _records[index];
-                final phColor = _getPhColor(record.phValue);
-                final file = File(record.imagePath);
-
-                return Dismissible(
-                  key: ValueKey(record.id),
-                  direction: DismissDirection.endToStart,
-                  confirmDismiss: (_) async {
-                    if (!await _confirmDelete(context)) return false;
-                    try {
-                      await HistoryService.deleteRecord(record);
-                      return true;
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Unable to delete this record. Please retry.',
-                            ),
-                          ),
-                        );
-                      }
-                      return false;
-                    }
-                  },
-                  onDismissed: (_) {
-                    setState(
-                      () => _records.removeWhere((r) => r.id == record.id),
-                    );
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Record deleted')),
-                    );
-                  },
-                  background: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignment: Alignment.centerRight,
-                    child: const Icon(
-                      Icons.delete_outline,
-                      color: Colors.white,
-                      size: 28,
-                    ),
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
                   ),
-                  child: Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 2,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => _RecordDetailScreen(record: record),
-                          ),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemCount: _records.length,
+                  itemBuilder: (context, index) {
+                    final record = _records[index];
+                    return Dismissible(
+                      key: ValueKey(record.id),
+                      direction: DismissDirection.endToStart,
+                      confirmDismiss: (_) async {
+                        if (!await _confirmDelete(context)) return false;
+                        try {
+                          await HistoryService.deleteRecord(record);
+                          return true;
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Unable to delete this record. Please retry.',
+                                ),
+                              ),
+                            );
+                          }
+                          return false;
+                        }
+                      },
+                      onDismissed: (_) {
+                        setState(
+                          () => _records.removeWhere((r) => r.id == record.id),
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Record deleted')),
                         );
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 68,
-                              height: 68,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                color:
-                                    theme.colorScheme.surfaceContainerHighest,
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: file.existsSync()
-                                  ? Image.file(file, fit: BoxFit.cover)
-                                  : const Icon(
-                                      Icons.image_not_supported,
-                                      color: Colors.grey,
-                                    ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: phColor.withValues(
-                                            alpha: 0.15,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          border: Border.all(
-                                            color: phColor,
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'pH ${record.phValue.toStringAsFixed(1)}',
-                                          style: TextStyle(
-                                            color: phColor,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Text(
-                                        '${record.timestamp.month}/${record.timestamp.day}/${record.timestamp.year}',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(color: Colors.grey),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    record.statusLabel,
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                  Text(
-                                    record.note != null &&
-                                            record.note!.isNotEmpty
-                                        ? record.note!
-                                        : 'No additional notes',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color:
-                                          record.note != null &&
-                                              record.note!.isNotEmpty
-                                          ? theme.colorScheme.onSurface
-                                          : Colors.grey,
-                                      fontStyle:
-                                          record.note != null &&
-                                              record.note!.isNotEmpty
-                                          ? FontStyle.normal
-                                          : FontStyle.italic,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right, color: Colors.grey),
-                          ],
+                      background: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        alignment: Alignment.centerRight,
+                        child: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.white,
+                          size: 28,
                         ),
                       ),
-                    ),
-                  ),
-                );
-              },
+                      child: MeasurementRecordTile(
+                        record: record,
+                        dateLabel: MaterialLocalizations.of(
+                          context,
+                        ).formatMediumDate(record.timestamp),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => RecordDetailScreen(record: record),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
     );
   }
 }
 
-class _RecordDetailScreen extends StatefulWidget {
+class RecordDetailScreen extends StatefulWidget {
   final PredictionRecord record;
 
-  const _RecordDetailScreen({required this.record});
+  const RecordDetailScreen({super.key, required this.record});
 
   @override
-  State<_RecordDetailScreen> createState() => _RecordDetailScreenState();
+  State<RecordDetailScreen> createState() => _RecordDetailScreenState();
 }
 
-class _RecordDetailScreenState extends State<_RecordDetailScreen> {
+class _RecordDetailScreenState extends State<RecordDetailScreen> {
   Uint8List? _normalizedImage;
   bool _sharing = false;
   int _imgWidth = 0;

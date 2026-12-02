@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import '../models/measurement.dart';
 import '../models/calibration_data.dart';
+import 'dye_segmenter.dart';
 import 'image_geometry.dart';
 import 'ph_analyzer.dart';
 import 'robust_extractor.dart';
@@ -21,6 +22,7 @@ class AnalyzerService {
     CalibrationData? calibration,
     String? validationReason,
     bool manualMode = false,
+    DyeMask? dyeMask,
   }) async {
     final calibrationJson = calibration == null
         ? await rootBundle.loadString('assets/calibration.json')
@@ -36,6 +38,7 @@ class AnalyzerService {
         calibrationJson: calibrationJson,
         validationReason: validationReason,
         manualMode: manualMode,
+        dyeMask: dyeMask,
       ),
     );
   }
@@ -49,13 +52,15 @@ class AnalyzerService {
     required String calibrationJson,
     String? validationReason,
     bool manualMode = false,
+    DyeMask? dyeMask,
   }) {
     if (!const ['camera', 'gallery', 'demo'].contains(source)) {
       throw ArgumentError('Unknown capture source.');
     }
     final image = PHAnalyzer.loadAndNormalizeImage(imagePath);
     final dye = ImageGeometry.crop(image, dyeRect);
-    StripValidatorService.checkPatch(dye);
+    final mask = dyeMaskFor(image, dyeRect, dyeMask);
+    StripValidatorService.checkPatch(dye, mask: mask);
     final background = bgRect == null
         ? null
         : ImageGeometry.crop(image, bgRect);
@@ -64,12 +69,22 @@ class AnalyzerService {
         'Select a larger reference paper region.',
       );
     }
-    final dyeRgb = RobustColorExtractor.extract(dye);
+    final dyeRgb = RobustColorExtractor.extract(dye, mask: mask);
     final bgRgb = background == null
         ? const [245, 245, 240]
         : RobustColorExtractor.extract(background);
     final analyzer = PHAnalyzer()..trainFromJsonString(calibrationJson);
-    final estimate = analyzer.estimateFromRgb(dyeRgb, bgRgb);
+    final PhEstimate estimate;
+    try {
+      estimate = analyzer.estimateFromRgb(dyeRgb, bgRgb);
+    } on CalibrationDistanceException {
+      // Close-ups often leave no paper in view; the assumed paper color is
+      // then the likeliest cause, and only a measured reference fixes it.
+      if (bgRect != null) rethrow;
+      throw const MeasurementQualityException(
+        'Cannot determine pH: this color is too far from the calibration. No reference paper was measured, so a fixed paper color was assumed. Retake the photo with some plain white paper beside the pad, then turn on Measure reference paper and select it.',
+      );
+    }
     final reference = background ?? img.Image(width: 32, height: 32);
     if (background == null) {
       img.fill(reference, color: img.ColorRgb8(245, 245, 240));

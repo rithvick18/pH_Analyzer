@@ -13,6 +13,16 @@ Create `android/key.properties` locally with `storeFile`, `storePassword`, `keyA
 
 Normal release builds fail if the application ID is missing/an example or signing configuration is incomplete. `PH_UNSIGNED_VALIDATION=true flutter build apk --release` is an explicit compile-only path used by CI. Its artifact is unsigned and must not be distributed as a production release. Do not set that flag for store uploads.
 
+## Private Android research APK
+
+Use the separate research build for approved adult participants. Set `PH_APPLICATION_ID` to the research build's application ID ending in `.research`, provision the signing key as above, and build one universal APK.
+
+```sh
+flutter build apk --release --dart-define=PH_GEMINI_RESEARCH=true
+```
+
+On the phone, open **Settings → Gemini API key**, confirm adult research use, and choose **Test connection and save**. The user enters their own key, which the app stores in Android secure storage. Select **Send photo to Gemini** on a sample comparison to send the full photo and selected crop to Google for a dye-pad identity check. Use the approved research procedure for photo handling and distribution. CIELAB comparisons are calculated locally.
+
 ## iOS identity
 
 The project keeps the existing development team and development bundle identifiers. Select the owner's registered production bundle ID and signing profile in Xcode before archiving. CI runs `flutter build ios --release --no-codesign` only; this checks compilation, not distribution readiness.
@@ -30,3 +40,7 @@ The project keeps the existing development team and development bundle identifie
 - Use a small beta first and monitor actionable user-reported diagnostics. Keep a known-good build and retain schema compatibility for rollback.
 
 No cloud telemetry is enabled. Diagnostics are local and exclude image bytes, notes, paths, and exception messages. Previously distributed Gemini keys, if any, must be rotated/revoked by the account owner; removing them from this build does not revoke old copies.
+
+## Classroom candidate provenance
+
+Record the reviewed commit, Flutter and Dart versions, calibration hash, MagicTouch model SHA-256, dependency lockfile, exact signed artifact hashes, signing identities, device test results, and archival DOI or stable URL. Confirm all source and model files are included in a clean clone and verify model redistribution notices. Archive the exact signed binaries used in student pilots with the corresponding source. Reviewer instructions must identify supported operating systems, installation steps, an offline example, and the exact build. Physical-device checks and signing are pending until recorded with evidence.

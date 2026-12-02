@@ -5,7 +5,8 @@ import 'package:image/image.dart' as img;
 class RobustColorExtractor {
   /// Luminance-histogram trimmed mean with bounded memory, discarding 5% at
   /// either end. Partial boundary bins are weighted evenly (no scan-order bias).
-  static List<int> extract(img.Image patch) {
+  /// [mask] (one byte per pixel, 1 = dye) restricts the mean to the segmented pad.
+  static List<int> extract(img.Image patch, {Uint8List? mask}) {
     if (patch.isEmpty) {
       throw ArgumentError('Cannot extract color from an empty patch.');
     }
@@ -14,7 +15,10 @@ class RobustColorExtractor {
     final reds = Float64List(bins);
     final greens = Float64List(bins);
     final blues = Float64List(bins);
+    var total = 0;
     for (final pixel in patch) {
+      if (mask != null && mask[pixel.y * patch.width + pixel.x] == 0) continue;
+      total++;
       final r = pixel.r.toDouble();
       final g = pixel.g.toDouble();
       final b = pixel.b.toDouble();
@@ -27,7 +31,9 @@ class RobustColorExtractor {
       greens[index] += g;
       blues[index] += b;
     }
-    final total = patch.width * patch.height;
+    if (total == 0) {
+      throw ArgumentError('Cannot extract color from an empty mask.');
+    }
     final start = (total * .05).floor();
     final end = math.max(start + 1, (total * .95).floor());
     var position = 0;

@@ -294,6 +294,10 @@ void main() {
     await tester.enterText(fields.at(1), '120');
     await tester.enterText(fields.at(2), '80');
     await tester.enterText(fields.at(3), '70');
+    await tester.enterText(fields.at(4), '200');
+    await tester.enterText(fields.at(5), '200');
+    await tester.enterText(fields.at(6), '200');
+    await tester.ensureVisible(find.text('Use point'));
     await tester.tap(find.text('Use point'));
     await tester.pumpAndSettle();
     expect(captured?.ph, 6.5);

@@ -34,9 +34,9 @@ have not been experimentally verified. There is no extrapolation outside 0–14.
   Their values vary from 185 to 211, so using each measured background matters.
 
 For new captures, select a background region alongside the dye region. The
-existing optional-background path still assumes RGB [245, 245, 240], which differs
-from these measured backgrounds and may shift the estimate. This update does not
-change that capture workflow or establish physical pH accuracy.
+classroom workflow requires a same-frame reference. The legacy numerical analysis
+code still contains a fixed-background path and must not be used for classroom
+measurements. Neither capture workflow establishes physical pH accuracy.
 
 ## Verification
 

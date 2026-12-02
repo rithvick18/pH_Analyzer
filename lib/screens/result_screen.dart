@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/analyzer_isolate.dart';
 import '../services/color_converter.dart';
+import '../services/dye_segmenter.dart';
 import '../services/export_service.dart';
 import '../services/history_service.dart';
 import '../services/ph_analyzer.dart';
@@ -20,6 +21,7 @@ class ResultScreen extends StatefulWidget {
   final String calibrationName;
   final String? validationReason;
   final bool manualMode;
+  final DyeMask? dyeMask;
 
   const ResultScreen({
     super.key,
@@ -32,6 +34,7 @@ class ResultScreen extends StatefulWidget {
     this.calibrationName = 'Bundled experimental',
     this.validationReason,
     this.manualMode = false,
+    this.dyeMask,
   });
 
   @override
@@ -91,6 +94,7 @@ class _ResultScreenState extends State<ResultScreen>
         calibration: widget.calibration,
         validationReason: widget.validationReason,
         manualMode: widget.manualMode,
+        dyeMask: widget.dyeMask,
       );
       if (!mounted) return;
       setState(() {

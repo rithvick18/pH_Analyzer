@@ -1,104 +1,108 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
 import 'package:image/image.dart' as img;
-import 'package:ph_analyzer/models/prediction_record.dart';
-import 'package:ph_analyzer/screens/roi_selector.dart';
-import 'package:ph_analyzer/screens/history_screen.dart';
-import 'package:ph_analyzer/services/history_service.dart';
-
-Future<void> waitFor(WidgetTester tester, Finder finder) async {
-  for (var i = 0; i < 60; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-    if (finder.evaluate().isNotEmpty) return;
-  }
-  expect(finder, findsWidgets);
-}
+import 'package:ph_analyzer/screens/qualitative_result_screen.dart';
+import 'package:ph_analyzer/models/calibration_data.dart';
 
 void main() {
-  testWidgets(
-    'confirm demo pixels, analyze offline, save, and reopen with provenance',
-    (tester) async {
-      final directory = Directory.systemTemp.createTempSync('ph_flow_');
-      final image = img.Image(width: 120, height: 80);
-      img.fill(image, color: img.ColorRgb8(96, 87, 68));
-      final path = '${directory.path}/photo.png';
-      File(path).writeAsBytesSync(img.encodePng(image));
-      Hive.init(directory.path);
-      Hive.registerAdapter(PredictionRecordAdapter(), override: true);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('plugins.flutter.io/path_provider'),
-            (_) async => directory.path,
-          );
-      try {
-        await tester.runAsync(() async {
-          await tester.pumpWidget(
-            MaterialApp(
-              home: ROISelector(imagePath: path, source: 'demo'),
+  testWidgets('comparison keeps pH qualitative and gates the Gemini action', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('ph_comparison_');
+    final image = img.Image(width: 80, height: 40);
+    img.fill(image, color: img.ColorRgb8(199, 199, 199));
+    img.fillRect(
+      image,
+      x1: 0,
+      y1: 0,
+      x2: 39,
+      y2: 39,
+      color: img.ColorRgb8(175, 122, 131),
+    );
+    final path = '${directory.path}/sample.png';
+    File(path).writeAsBytesSync(img.encodePng(image));
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: QualitativeResultScreen(
+            imagePath: path,
+            dyeRect: const Rect.fromLTWH(0, 0, 40, 40),
+            referenceRect: const Rect.fromLTWH(40, 0, 40, 40),
+            dyeMask: null,
+            calibration: CalibrationData.fromJsonString(
+              File('assets/calibration.json').readAsStringSync(),
             ),
-          );
-        });
-        await waitFor(tester, find.text('DEMO — Confirm regions'));
-        await tester.binding.setSurfaceSize(const Size(320, 568));
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        await tester.pump();
-        expect(tester.takeException(), isNull);
-        tester.platformDispatcher.clearTextScaleFactorTestValue();
-        await tester.binding.setSurfaceSize(null);
-        await tester.pump();
-        await tester.tap(
-          find.byTooltip('Place or reset active region at center'),
-        );
-        await tester.pump();
-        expect(find.textContaining('fixed reference color'), findsOneWidget);
-        await tester.ensureVisible(
-          find.text('Analyze as an unvalidated estimate'),
-        );
-        await tester.runAsync(() async {
-          await tester.tap(find.text('Analyze as an unvalidated estimate'));
-          await tester.pump();
-        });
-        await waitFor(tester, find.text('DEMO • Not a sample measurement'));
-        expect(find.textContaining('fixed background color'), findsOneWidget);
-        await tester.scrollUntilVisible(
-          find.text('Save to History'),
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.runAsync(() async {
-          await tester.tap(find.text('Save to History'));
-        });
-        await waitFor(tester, find.text('Saved to History'));
-        await tester.runAsync(() async {
-          final record = (await HistoryService.getAllRecords()).single;
-          expect(record.measurement!.isDemo, isTrue);
-          expect(record.phValue, inInclusiveRange(0, 14));
-          expect(record.phValue, record.measurement!.ph);
-          expect(record.measurement!.validationStatus, 'not_validated');
-        });
-        await tester.runAsync(() async {
-          await tester.pumpWidget(const MaterialApp(home: HistoryScreen()));
-        });
-        await waitFor(tester, find.text('DEMO • Not a sample measurement'));
-        expect(tester.takeException(), isNull);
-      } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.runAsync(() async {
-          await Hive.close();
-          await directory.delete(recursive: true);
-        });
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(
-              const MethodChannel('plugins.flutter.io/path_provider'),
-              null,
-            );
+            calibrationName: 'Bundled experimental',
+            isDemo: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final heading = find.text('Closest color match: pH 2.9 standard');
+      expect(heading, findsOneWidget);
+      expect(find.text('Known standard pH 2.9'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Numerical pH estimates require independent validation',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Save to History'), findsNothing);
+      final gemini = find.text('Send photo to Gemini');
+      if (const bool.fromEnvironment('PH_GEMINI_RESEARCH')) {
+        FlutterSecureStorage.setMockInitialValues({});
+        await tester.tap(gemini);
+        await tester.pumpAndSettle();
+        expect(find.text('Set up your Gemini API key first.'), findsOneWidget);
+        expect(heading, findsOneWidget);
+      } else {
+        expect(gemini, findsNothing);
       }
-    },
-  );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      directory.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('clipped reference blocks comparison', (tester) async {
+    final directory = Directory.systemTemp.createTempSync('ph_reference_');
+    final image = img.Image(width: 80, height: 40);
+    img.fill(image, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      image,
+      x1: 0,
+      y1: 0,
+      x2: 39,
+      y2: 39,
+      color: img.ColorRgb8(175, 122, 131),
+    );
+    final path = '${directory.path}/sample.png';
+    File(path).writeAsBytesSync(img.encodePng(image));
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: QualitativeResultScreen(
+            imagePath: path,
+            dyeRect: const Rect.fromLTWH(0, 0, 40, 40),
+            referenceRect: const Rect.fromLTWH(40, 0, 40, 40),
+            dyeMask: null,
+            calibration: CalibrationData.fromJsonString(
+              File('assets/calibration.json').readAsStringSync(),
+            ),
+            calibrationName: 'Example',
+            isDemo: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Reference paper is clipped'), findsOneWidget);
+      expect(find.text('Copy comparison record'), findsNothing);
+      expect(find.text('Send photo to Gemini'), findsNothing);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      directory.deleteSync(recursive: true);
+    }
+  });
 }

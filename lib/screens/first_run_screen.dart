@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import '../models/calibration_data.dart';
 import '../services/calibration_profile_service.dart';
-import '../services/gemini_validator_service.dart';
+import '../widgets/measurement_page.dart';
 import 'calibration_manager_screen.dart';
-import 'gemini_settings_screen.dart';
 import 'home_screen.dart';
 
 class FirstRunScreen extends StatefulWidget {
@@ -16,37 +16,9 @@ class FirstRunScreen extends StatefulWidget {
 }
 
 class _FirstRunScreenState extends State<FirstRunScreen> {
-  bool checking = true;
-  bool keyReady = false;
-  bool manualSelected = false;
+  late final _bundled = CalibrationProfileService.bundled();
   bool busy = false;
   String? error;
-
-  @override
-  void initState() {
-    super.initState();
-    refreshKey();
-  }
-
-  Future<void> refreshKey() async {
-    try {
-      final key = await GeminiValidatorService.readKey();
-      if (mounted) {
-        setState(() {
-          keyReady = key != null && key.isNotEmpty;
-          if (keyReady) manualSelected = false;
-          checking = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          error = 'Could not read secure storage: $e';
-          checking = false;
-        });
-      }
-    }
-  }
 
   Future<void> finish(String id) async {
     setState(() {
@@ -61,13 +33,13 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       await box.put(FirstRunScreen.completeKey, true);
       if (mounted) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const HomeScreen(openCaptureOnStart: true),
-          ),
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
         );
       }
-    } catch (e) {
-      if (mounted) setState(() => error = 'Could not finish setup: $e');
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'Could not save setup. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -81,91 +53,119 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Set up pH Analyzer')),
-    body: SafeArea(
-      child: checking
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                Text(
-                  keyReady || manualSelected
-                      ? 'Choose a calibration'
-                      : 'Choose image validation',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 12),
-                if (!keyReady && !manualSelected) ...[
-                  const Text(
-                    'Gemini can check whether a photo shows a dye pad. You can also estimate pH locally in manual mode without an API key or AI image check.',
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const GeminiSettingsScreen(),
-                        ),
-                      );
-                      await refreshKey();
-                    },
-                    child: const Text('Enter Gemini API key'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => setState(() => manualSelected = true),
-                    child: const Text('Continue in manual mode'),
-                  ),
-                ] else ...[
-                  const Text(
-                    'Use the supplied eight-point calibration, or make a named calibration from known pH references. You can change profiles later.',
-                  ),
-                  if (manualSelected)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Manual mode: photos stay on this device for pH analysis. Dye-pad identity is not checked by AI.',
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: busy
-                        ? null
-                        : () => finish(CalibrationProfileService.bundledId),
-                    child: const Text('Use default calibration'),
-                  ),
-                  OutlinedButton(
-                    onPressed: busy ? null : createProfile,
-                    child: const Text('Create my own calibration'),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const GeminiSettingsScreen(),
-                        ),
-                      );
-                      await refreshKey();
-                    },
-                    child: Text(
-                      manualSelected
-                          ? 'Set up Gemini instead'
-                          : 'Change Gemini key',
-                    ),
-                  ),
-                ],
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-              ],
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MeasurementPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Choose a dye profile', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 8),
+          Text(
+            'A profile provides the known colors for comparing your dye paper on this device.',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-    ),
-  );
+          ),
+          const SizedBox(height: 32),
+          Text('Default calibration', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          FutureBuilder<CalibrationData>(
+            future: _bundled,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return const SizedBox.shrink();
+              final anchors = snapshot.requireData.anchors;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Known standards (pH)',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final minWidth = MediaQuery.textScalerOf(
+                        context,
+                      ).scale(34);
+                      final columns = (constraints.maxWidth / minWidth)
+                          .floor()
+                          .clamp(1, anchors.length);
+                      return Wrap(
+                        runSpacing: 8,
+                        children: [
+                          for (final anchor in anchors)
+                            SizedBox(
+                              width: constraints.maxWidth / columns,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 2),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      height: 36,
+                                      color: Color.fromARGB(
+                                        255,
+                                        anchor.dyeRgb[0],
+                                        anchor.dyeRgb[1],
+                                        anchor.dyeRgb[2],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      anchor.ph.toStringAsFixed(1),
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              );
+            },
+          ),
+          Text(
+            'The supplied profile is experimental. Numerical pH estimates require independent validation.',
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () => finish(CalibrationProfileService.bundledId),
+            child: Text(busy ? 'Saving profile…' : 'Use default calibration'),
+          ),
+          const SizedBox(height: 32),
+          const Divider(height: 1),
+          const SizedBox(height: 24),
+          Text('Custom calibration', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(
+            'Use your own dye and reference colors from known pH standards.',
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: busy ? null : createProfile,
+            child: const Text('Create my own calibration'),
+          ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  error!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

@@ -4,15 +4,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import '../services/dye_segmenter.dart';
 import '../services/image_geometry.dart';
 import '../services/image_preparation.dart';
 import '../services/calibration_profile_service.dart';
 import '../services/ph_analyzer.dart';
 import '../services/robust_extractor.dart';
-import '../services/gemini_validator_service.dart';
-import '../models/calibration_data.dart';
+import '../services/strip_validator_service.dart';
 import '../models/calibration_profile.dart';
-import 'result_screen.dart';
+import 'qualitative_result_screen.dart';
 
 class ROISelector extends StatefulWidget {
   final String imagePath;
@@ -37,9 +37,7 @@ class _ROISelectorState extends State<ROISelector> {
   String? _error;
   bool _loading = true;
   bool _busy = false;
-  bool? _geminiEnabled;
-  String? _modeError;
-  bool _useReference = false;
+  final bool _useReference = true;
   bool _selectReference = false;
   Rect? _dye;
   Rect? _reference;
@@ -48,29 +46,18 @@ class _ROISelectorState extends State<ROISelector> {
   String _selectedId = CalibrationProfileService.bundledId;
   String? _profileError;
   bool _profilesLoading = true;
+  DyeMask? _dyeMask;
+  Rect? _segmentedFor;
+  ui.Image? _maskImage;
+  bool _segmenting = false;
+  Timer? _segmentTimer;
+  int _segmentToken = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
-    if (widget.source != 'demo') _loadValidationMode();
     if (!widget.calibrationPoint) _loadProfiles();
-  }
-
-  Future<void> _loadValidationMode() async {
-    try {
-      final key = await GeminiValidatorService.readKey();
-      if (mounted) {
-        setState(() => _geminiEnabled = key != null && key.isNotEmpty);
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _modeError =
-              'Cannot read validation settings. Retry after reopening this photo.',
-        );
-      }
-    }
   }
 
   Future<void> _loadProfiles() async {
@@ -147,6 +134,8 @@ class _ROISelectorState extends State<ROISelector> {
   void dispose() {
     final path = _normalizedPath;
     if (path != null) unawaited(_remove(path));
+    _segmentTimer?.cancel();
+    _maskImage?.dispose();
     super.dispose();
   }
 
@@ -156,8 +145,85 @@ class _ROISelectorState extends State<ROISelector> {
       _reference = rect;
     } else {
       _dye = rect;
+      _clearMask();
     }
   });
+
+  void _clearMask() {
+    _segmentToken++;
+    _segmentTimer?.cancel();
+    _dyeMask = null;
+    _segmentedFor = null;
+    _segmenting = false;
+    _maskImage?.dispose();
+    _maskImage = null;
+  }
+
+  void _scheduleSegmentation() {
+    _segmentTimer?.cancel();
+    _segmentTimer = Timer(
+      const Duration(milliseconds: 350),
+      () => unawaited(_segment()),
+    );
+  }
+
+  /// Finds the pad inside the dye box so only paper pixels are measured. Null
+  /// means the whole box is used, exactly as before segmentation existed.
+  Future<DyeMask?> _segment() async {
+    final rect = _dye, path = _normalizedPath;
+    if (rect == null || path == null) return null;
+    if (_segmentedFor == rect) return _dyeMask;
+    final token = ++_segmentToken;
+    setState(() => _segmenting = true);
+    DyeMask? mask;
+    ui.Image? overlay;
+    try {
+      final model = await DyeSegmenter.loadModel();
+      if (model != null) {
+        mask = await compute(segmentDyeRegion, <String, Object>{
+          'path': path,
+          'roi': rect,
+          'model': model,
+        });
+      }
+      if (mask != null) overlay = await _maskOverlay(mask);
+    } catch (_) {
+      mask = null;
+    }
+    if (!mounted || token != _segmentToken) {
+      overlay?.dispose();
+      return mask;
+    }
+    setState(() {
+      _maskImage?.dispose();
+      _maskImage = overlay;
+      _dyeMask = mask;
+      _segmentedFor = rect;
+      _segmenting = false;
+    });
+    return mask;
+  }
+
+  static Future<ui.Image> _maskOverlay(DyeMask mask) {
+    final pixels = Uint8List(mask.width * mask.height * 4);
+    for (var i = 0; i < mask.bits.length; i++) {
+      if (mask.bits[i] == 0) continue;
+      pixels
+        ..[i * 4] = 76
+        ..[i * 4 + 1] = 175
+        ..[i * 4 + 2] = 80
+        ..[i * 4 + 3] = 120;
+    }
+    final done = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      pixels,
+      mask.width,
+      mask.height,
+      ui.PixelFormat.rgba8888,
+      done.complete,
+    );
+    return done.future;
+  }
 
   /// Accessible alternatives to freehand drawing, in image coordinates.
   void _adjust(double dx, double dy, double sizeFactor) {
@@ -180,6 +246,7 @@ class _ROISelectorState extends State<ROISelector> {
       _imageSize.height - height,
     );
     _setSelected(Rect.fromLTWH(left, top, width, height));
+    if (!_selectReference) _scheduleSegmentation();
   }
 
   Future<void> _submit() async {
@@ -200,54 +267,92 @@ class _ROISelectorState extends State<ROISelector> {
       );
       return;
     }
-    setState(() => _busy = true);
-    PadValidation? validation;
-    var manualMode = false;
-    try {
-      // The bundled demo is a labeled fixture, never a sample measurement.
-      if (widget.source != 'demo') {
-        if (_modeError != null) throw PadValidationException(_modeError!);
-        final key = await GeminiValidatorService.readKey();
-        manualMode = key == null || key.isEmpty;
-        if (!manualMode) {
-          validation = await GeminiValidatorService.validate(
-            imagePath: _normalizedPath!,
-            dyeRect: _dye!,
-          );
-        }
-      }
-      if (validation != null && !validation.accepted) {
-        throw PadValidationException(
-          validation.status == 'invalid'
-              ? 'This does not appear to be a pH dye pad. ${validation.reason}'
-              : 'Dye pad could not be confirmed. Retake the photo. ${validation.reason}',
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _busy = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e is PadValidationException
-                  ? e.message
-                  : 'Gemini validation failed. Check the connection and retry.',
-            ),
-          ),
-        );
-      }
+    if (_reference == null || !_useReference) return;
+    if (!widget.calibrationPoint &&
+        (_profileError != null || _profilesLoading)) {
       return;
     }
+    final imagePath = _normalizedPath!;
+    final dyeRect = _dye!;
+    final referenceRect = _reference!;
+    final selectedId = _selectedId;
+    final selectedProfile = selectedId == CalibrationProfileService.bundledId
+        ? null
+        : _profiles.firstWhere((p) => p.id == selectedId);
+    setState(() => _busy = true);
+    _segmentTimer?.cancel();
+    final dyeMask = await _segment();
     if (!mounted) return;
+    if (dyeMask == null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirm manual selection'),
+          content: const Text(
+            'The pad outline could not be found. Use the whole selected box only if it contains dye paper alone, without the background.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Adjust selection'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Use this dye-only box'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (confirmed != true) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
+    if (!widget.calibrationPoint && widget.source != 'demo') {
+      final controlsPassed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Check session controls'),
+          content: const Text(
+            'Before comparing an unknown, check the known-pH controls and blank using your instructor’s protocol. Continue only if those controls passed.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Controls not checked or failed'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Controls passed'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (controlsPassed != true) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
     if (widget.calibrationPoint) {
       try {
-        final image = PHAnalyzer.loadAndNormalizeImage(_normalizedPath!);
-        final dye = RobustColorExtractor.extract(
-          ImageGeometry.crop(image, _dye!),
+        final image = PHAnalyzer.loadAndNormalizeImage(imagePath);
+        final patch = ImageGeometry.crop(image, dyeRect);
+        final mask = dyeMaskFor(image, dyeRect, dyeMask);
+        if (dyeMask != null && mask == null) {
+          throw const MeasurementQualityException(
+            'Pad outline is invalid. Select the dye again.',
+          );
+        }
+        StripValidatorService.checkPatch(patch, mask: mask);
+        StripValidatorService.checkReference(
+          ImageGeometry.crop(image, referenceRect),
         );
+        final dye = RobustColorExtractor.extract(patch, mask: mask);
         final reference = _useReference
             ? RobustColorExtractor.extract(
-                ImageGeometry.crop(image, _reference!),
+                ImageGeometry.crop(image, referenceRect),
               )
             : const [245, 245, 240];
         if (mounted) Navigator.of(context).pop((dye, reference));
@@ -261,34 +366,16 @@ class _ROISelectorState extends State<ROISelector> {
       }
       return;
     }
-    if (_profileError != null || _profilesLoading) {
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_profileError ?? 'Calibration is still loading.'),
-        ),
-      );
-      return;
-    }
-    CalibrationData? calibration;
-    String calibrationName = 'Bundled experimental';
-    if (_selectedId != CalibrationProfileService.bundledId) {
-      final profile = _profiles.firstWhere((p) => p.id == _selectedId);
-      calibration = profile.calibration;
-      calibrationName = profile.name;
-    }
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ResultScreen(
-          imagePath: _normalizedPath!,
-          dyeRect: _dye!,
-          bgRect: _useReference ? _reference : null,
-          source: widget.source,
-          capturedAt: widget.capturedAt,
-          calibration: calibration,
-          calibrationName: calibrationName,
-          validationReason: validation?.reason,
-          manualMode: manualMode,
+        builder: (_) => QualitativeResultScreen(
+          imagePath: imagePath,
+          dyeRect: dyeRect,
+          referenceRect: referenceRect,
+          dyeMask: dyeMask,
+          calibration: selectedProfile?.calibration,
+          calibrationName: selectedProfile?.name ?? 'Bundled experimental',
+          isDemo: widget.source == 'demo',
         ),
       ),
     );
@@ -333,270 +420,270 @@ class _ROISelectorState extends State<ROISelector> {
         actions: [
           IconButton(
             tooltip: 'Reset selected regions',
-            onPressed: () => setState(() {
-              _dye = null;
-              _reference = null;
-            }),
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _dye = null;
+                    _reference = null;
+                    _clearMask();
+                  }),
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, viewport) => SingleChildScrollView(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+      body: AbsorbPointer(
+        absorbing: _busy,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, viewport) => SingleChildScrollView(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      'Select the dye and clean reference paper in the same photo. Check that the outline covers only dye paper.',
+                    ),
                   ),
-                  child: Text(
-                    widget.source == 'demo'
-                        ? 'Select the dye pad on this demo photo. Reference paper is optional.'
-                        : _modeError != null
-                        ? _modeError!
-                        : _geminiEnabled == null
-                        ? 'Loading image validation settings…'
-                        : _geminiEnabled!
-                        ? 'Select the dye pad. Gemini will check this photo before local pH analysis.'
-                        : 'Manual mode: select the dye pad for local color analysis. No AI check will confirm that this is a dye pad.',
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Text('Dye pad'),
-                          selected: !_selectReference,
-                          onSelected: (_) =>
-                              setState(() => _selectReference = false),
-                        ),
-                      ),
-                      if (_useReference)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
                         Expanded(
                           child: ChoiceChip(
-                            label: const Text('Reference paper'),
-                            selected: _selectReference,
+                            label: const Text('Dye pad'),
+                            selected: !_selectReference,
                             onSelected: (_) =>
-                                setState(() => _selectReference = true),
+                                setState(() => _selectReference = false),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  height: (viewport.maxHeight * .5).clamp(220.0, 600.0),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      if (constraints.maxHeight <= 0 ||
-                          constraints.maxWidth <= 0) {
-                        return const SizedBox.shrink();
-                      }
-                      final geometry = ImageGeometry(
-                        _imageSize,
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      );
-                      Offset point(Offset p) => geometry
-                          .toImage(Rect.fromLTWH(p.dx, p.dy, 0, 0))
-                          .topLeft;
-                      return Semantics(
-                        label:
-                            'Photo selection canvas. Use the region adjustment buttons below as an alternative to dragging.',
-                        child: GestureDetector(
-                          onPanStart: (d) {
-                            _start = point(d.localPosition);
-                          },
-                          onPanUpdate: (d) {
-                            if (_start != null) {
-                              _setSelected(
-                                Rect.fromPoints(
-                                  _start!,
-                                  point(d.localPosition),
-                                ),
-                              );
-                            }
-                          },
-                          onPanEnd: (_) => _start = null,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Image.memory(
-                                _bytes!,
-                                fit: BoxFit.contain,
-                                semanticLabel: 'Captured photo',
-                              ),
-                              CustomPaint(
-                                painter: _SelectionPainter(
-                                  geometry,
-                                  _dye,
-                                  _useReference ? _reference : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  children: [
-                    IconButton(
-                      tooltip: 'Place or reset active region at center',
-                      onPressed: () {
-                        setState(() {
-                          if (_selectReference) {
-                            _reference = null;
-                          } else {
-                            _dye = null;
-                          }
-                        });
-                        _adjust(0, 0, 1);
-                      },
-                      icon: const Icon(Icons.center_focus_strong),
-                    ),
-                    IconButton(
-                      tooltip: 'Move region left',
-                      onPressed: () => _adjust(-.02, 0, 1),
-                      icon: const Icon(Icons.arrow_back),
-                    ),
-                    IconButton(
-                      tooltip: 'Move region right',
-                      onPressed: () => _adjust(.02, 0, 1),
-                      icon: const Icon(Icons.arrow_forward),
-                    ),
-                    IconButton(
-                      tooltip: 'Move region up',
-                      onPressed: () => _adjust(0, -.02, 1),
-                      icon: const Icon(Icons.arrow_upward),
-                    ),
-                    IconButton(
-                      tooltip: 'Move region down',
-                      onPressed: () => _adjust(0, .02, 1),
-                      icon: const Icon(Icons.arrow_downward),
-                    ),
-                    IconButton(
-                      tooltip: 'Enlarge region',
-                      onPressed: () => _adjust(0, 0, 1.2),
-                      icon: const Icon(Icons.add),
-                    ),
-                    IconButton(
-                      tooltip: 'Shrink region',
-                      onPressed: () => _adjust(0, 0, .8),
-                      icon: const Icon(Icons.remove),
-                    ),
-                  ],
-                ),
-                SwitchListTile(
-                  title: const Text('Measure reference paper'),
-                  subtitle: _useReference
-                      ? null
-                      : const Text(
-                          'A fixed reference color will be assumed. Lighting is not corrected.',
-                        ),
-                  value: _useReference,
-                  onChanged: (v) => setState(() {
-                    _useReference = v;
-                    if (!v) _selectReference = false;
-                  }),
-                ),
-                if (!widget.calibrationPoint && _profilesLoading)
-                  const LinearProgressIndicator(),
-                if (!widget.calibrationPoint)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        if (_profileError != null)
-                          Text(
-                            _profileError!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                        if (_useReference)
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const Text('Reference paper'),
+                              selected: _selectReference,
+                              onSelected: (_) =>
+                                  setState(() => _selectReference = true),
                             ),
                           ),
-                        DropdownButtonFormField<String>(
-                          key: ValueKey('analysis_calibration_$_selectedId'),
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Dye calibration for this analysis',
-                          ),
-                          initialValue:
-                              _selectedId ==
-                                      CalibrationProfileService.bundledId ||
-                                  _profiles.any((p) => p.id == _selectedId)
-                              ? _selectedId
-                              : CalibrationProfileService.bundledId,
-                          items: [
-                            const DropdownMenuItem(
-                              value: CalibrationProfileService.bundledId,
-                              child: Text(
-                                'Bundled experimental',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            ..._profiles.map(
-                              (p) => DropdownMenuItem(
-                                value: p.id,
-                                child: Text(
-                                  p.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ],
-                          onChanged: (id) async {
-                            if (id == null) return;
-                            try {
-                              await CalibrationProfileService.select(id);
-                              if (mounted) {
-                                setState(() {
-                                  _selectedId = id;
-                                  _profileError = null;
-                                });
-                              }
-                            } catch (e) {
-                              if (mounted) {
-                                setState(() => _profileError = e.toString());
-                              }
-                            }
-                          },
-                        ),
                       ],
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed:
-                          !_busy &&
-                              (widget.source == 'demo' ||
-                                  (_geminiEnabled != null &&
-                                      _modeError == null)) &&
-                              (widget.calibrationPoint ||
-                                  (!_profilesLoading &&
-                                      _profileError == null)) &&
-                              _dye != null &&
-                              (!_useReference || _reference != null)
-                          ? _submit
-                          : null,
-                      icon: const Icon(Icons.analytics_outlined),
-                      label: Text(
-                        widget.calibrationPoint
-                            ? 'Use selected colors'
-                            : _geminiEnabled == false && widget.source != 'demo'
-                            ? 'Analyze in manual mode'
-                            : 'Analyze as an unvalidated estimate',
+                  SizedBox(
+                    height: (viewport.maxHeight * .5).clamp(220.0, 600.0),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxHeight <= 0 ||
+                            constraints.maxWidth <= 0) {
+                          return const SizedBox.shrink();
+                        }
+                        final geometry = ImageGeometry(
+                          _imageSize,
+                          Size(constraints.maxWidth, constraints.maxHeight),
+                        );
+                        Offset point(Offset p) => geometry
+                            .toImage(Rect.fromLTWH(p.dx, p.dy, 0, 0))
+                            .topLeft;
+                        return Semantics(
+                          label:
+                              'Photo selection canvas. Use the region adjustment buttons below as an alternative to dragging.',
+                          child: GestureDetector(
+                            onPanStart: (d) {
+                              _start = point(d.localPosition);
+                            },
+                            onPanUpdate: (d) {
+                              if (_start != null) {
+                                _setSelected(
+                                  Rect.fromPoints(
+                                    _start!,
+                                    point(d.localPosition),
+                                  ),
+                                );
+                              }
+                            },
+                            onPanEnd: (_) {
+                              _start = null;
+                              if (!_selectReference) _scheduleSegmentation();
+                            },
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.memory(
+                                  _bytes!,
+                                  fit: BoxFit.contain,
+                                  semanticLabel: 'Captured photo',
+                                ),
+                                CustomPaint(
+                                  painter: _SelectionPainter(
+                                    geometry,
+                                    _dye,
+                                    _useReference ? _reference : null,
+                                    _maskImage,
+                                    _dyeMask?.region,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (_dye != null && !_selectReference)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Text(
+                        _segmenting
+                            ? 'Finding the pad edges…'
+                            : _segmentedFor != _dye
+                            ? ''
+                            : _dyeMask != null
+                            ? 'Pad outline found. Only the green area is measured.'
+                            : 'Pad outline not found. Adjust the box or confirm a dye-only manual selection.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: 'Place or reset active region at center',
+                        onPressed: () {
+                          setState(() {
+                            if (_selectReference) {
+                              _reference = null;
+                            } else {
+                              _dye = null;
+                              _clearMask();
+                            }
+                          });
+                          _adjust(0, 0, 1);
+                        },
+                        icon: const Icon(Icons.center_focus_strong),
+                      ),
+                      IconButton(
+                        tooltip: 'Move region left',
+                        onPressed: () => _adjust(-.02, 0, 1),
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                      IconButton(
+                        tooltip: 'Move region right',
+                        onPressed: () => _adjust(.02, 0, 1),
+                        icon: const Icon(Icons.arrow_forward),
+                      ),
+                      IconButton(
+                        tooltip: 'Move region up',
+                        onPressed: () => _adjust(0, -.02, 1),
+                        icon: const Icon(Icons.arrow_upward),
+                      ),
+                      IconButton(
+                        tooltip: 'Move region down',
+                        onPressed: () => _adjust(0, .02, 1),
+                        icon: const Icon(Icons.arrow_downward),
+                      ),
+                      IconButton(
+                        tooltip: 'Enlarge region',
+                        onPressed: () => _adjust(0, 0, 1.2),
+                        icon: const Icon(Icons.add),
+                      ),
+                      IconButton(
+                        tooltip: 'Shrink region',
+                        onPressed: () => _adjust(0, 0, .8),
+                        icon: const Icon(Icons.remove),
+                      ),
+                    ],
+                  ),
+                  if (!widget.calibrationPoint && _profilesLoading)
+                    const LinearProgressIndicator(),
+                  if (!widget.calibrationPoint)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        children: [
+                          if (_profileError != null)
+                            Text(
+                              _profileError!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          DropdownButtonFormField<String>(
+                            key: ValueKey('analysis_calibration_$_selectedId'),
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Dye calibration for this analysis',
+                            ),
+                            initialValue:
+                                _selectedId ==
+                                        CalibrationProfileService.bundledId ||
+                                    _profiles.any((p) => p.id == _selectedId)
+                                ? _selectedId
+                                : CalibrationProfileService.bundledId,
+                            items: [
+                              const DropdownMenuItem(
+                                value: CalibrationProfileService.bundledId,
+                                child: Text(
+                                  'Bundled experimental',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              ..._profiles.map(
+                                (p) => DropdownMenuItem(
+                                  value: p.id,
+                                  child: Text(
+                                    p.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onChanged: (id) async {
+                              if (id == null) return;
+                              try {
+                                await CalibrationProfileService.select(id);
+                                if (mounted) {
+                                  setState(() {
+                                    _selectedId = id;
+                                    _profileError = null;
+                                  });
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  setState(() => _profileError = e.toString());
+                                }
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed:
+                            !_busy &&
+                                (widget.calibrationPoint ||
+                                    (!_profilesLoading &&
+                                        _profileError == null)) &&
+                                _dye != null &&
+                                _reference != null
+                            ? _submit
+                            : null,
+                        icon: const Icon(Icons.analytics_outlined),
+                        label: Text(
+                          widget.calibrationPoint
+                              ? 'Use selected colors'
+                              : 'Compare colors',
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -609,9 +696,25 @@ class _SelectionPainter extends CustomPainter {
   final ImageGeometry geometry;
   final Rect? dye;
   final Rect? reference;
-  _SelectionPainter(this.geometry, this.dye, this.reference);
+  final ui.Image? mask;
+  final Rect? maskRegion;
+  _SelectionPainter(
+    this.geometry,
+    this.dye,
+    this.reference,
+    this.mask,
+    this.maskRegion,
+  );
   @override
   void paint(Canvas canvas, Size size) {
+    if (mask != null && maskRegion != null) {
+      canvas.drawImageRect(
+        mask!,
+        Rect.fromLTWH(0, 0, mask!.width.toDouble(), mask!.height.toDouble()),
+        geometry.toScreen(maskRegion!),
+        Paint()..filterQuality = FilterQuality.low,
+      );
+    }
     for (final item in [
       (dye, Colors.redAccent),
       (reference, Colors.blueAccent),
@@ -644,5 +747,6 @@ class _SelectionPainter extends CustomPainter {
   bool shouldRepaint(covariant _SelectionPainter old) =>
       old.dye != dye ||
       old.reference != reference ||
+      old.mask != mask ||
       old.geometry.viewport != geometry.viewport;
 }

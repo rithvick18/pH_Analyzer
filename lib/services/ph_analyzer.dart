@@ -24,6 +24,11 @@ class MeasurementQualityException implements Exception {
   String toString() => message;
 }
 
+/// The dye color matches no calibration anchor closely enough.
+class CalibrationDistanceException extends MeasurementQualityException {
+  const CalibrationDistanceException(super.message);
+}
+
 class PhEstimate {
   final double ph;
   final double colorDistance;
@@ -184,7 +189,7 @@ class PHAnalyzer {
       }
     }
     if (minDistance > calibration.maxColorDistance) {
-      throw const MeasurementQualityException(
+      throw const CalibrationDistanceException(
         'Cannot determine pH: this color is too far from the calibration. Check the strip, selected regions, and lighting.',
       );
     }

@@ -12,6 +12,7 @@ class _GeminiSettingsScreenState extends State<GeminiSettingsScreen> {
   bool saved = false;
   bool busy = false;
   bool visible = false;
+  bool adultResearch = false;
   String? error;
 
   @override
@@ -46,15 +47,25 @@ class _GeminiSettingsScreenState extends State<GeminiSettingsScreen> {
       controller.clear();
       if (mounted) setState(() => saved = true);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) {
+        setState(
+          () => error = e is PadValidationException
+              ? e.toString()
+              : 'Could not verify or save the key. Check the connection and try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   Future<void> remove() async {
-    await GeminiValidatorService.deleteKey();
-    if (mounted) setState(() => saved = false);
+    try {
+      await GeminiValidatorService.deleteKey();
+      if (mounted) setState(() => saved = false);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Could not delete the saved key.');
+    }
   }
 
   @override
@@ -65,13 +76,13 @@ class _GeminiSettingsScreenState extends State<GeminiSettingsScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           const Text(
-            'Enter your own Gemini API key. The key is stored in this device’s secure storage. Photos of the selected dye pad are sent to Gemini for identity checks; pH is calculated on this device.',
+            'Enter your own Gemini API key for adult research. The key is stored in this device’s secure storage. You can choose to send a photo to Gemini for a dye-pad identity check. Color comparisons are performed on this device.',
           ),
           const SizedBox(height: 20),
           Text(
             saved
-                ? 'Gemini validation is enabled. API key saved on this device.'
-                : 'Manual mode is enabled. Photos are analyzed locally without AI identity checks.',
+                ? 'Gemini API key saved on this device.'
+                : 'Color comparisons are available without an API key.',
           ),
           TextField(
             controller: controller,
@@ -96,8 +107,20 @@ class _GeminiSettingsScreenState extends State<GeminiSettingsScreen> {
               ),
             ),
           const SizedBox(height: 16),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: adultResearch,
+            onChanged: busy
+                ? null
+                : (value) => setState(() => adultResearch = value ?? false),
+            title: const Text(
+              'I am 18 or older and using Gemini for adult research.',
+            ),
+          ),
           FilledButton(
-            onPressed: busy || controller.text.trim().isEmpty ? null : save,
+            onPressed: busy || !adultResearch || controller.text.trim().isEmpty
+                ? null
+                : save,
             child: Text(
               busy ? 'Testing connection…' : 'Test connection and save',
             ),
@@ -105,7 +128,7 @@ class _GeminiSettingsScreenState extends State<GeminiSettingsScreen> {
           if (saved)
             TextButton(
               onPressed: busy ? null : remove,
-              child: const Text('Switch to manual mode and delete key'),
+              child: const Text('Delete saved API key'),
             ),
           if (saved)
             TextButton(
