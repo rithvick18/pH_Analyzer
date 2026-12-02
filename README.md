@@ -6,11 +6,26 @@ The classroom workflow operates offline. An on-device MediaPipe model suggests a
 
 Use **Calibration Manager** to create experimental profiles from independently known pH standards and measured dye and reference RGB. Capture both regions in the same photo or enter measured RGB values. Profiles remain experimental. The bundled profile is illustrative and is not evidence of accuracy for the paper's dye or another dye.
 
-The comparison page shows the measured RGB, differences in CIELAB, known standards and their color distances. It allows copying a JSON comparison record containing the image hash, selected regions, extraction method, calibration and segmentation mask. Keep the normalized image with the record if exact reproduction is required. The app does not save new qualitative results to history. Earlier numerical history entries remain accessible and carry their original experimental labeling. Avoid personal information in photos and notes.
+The comparison page shows the measured RGB, differences in CIELAB, known standards and their color distances. **Copy comparison record** exports a JSON record with the image hash, selected regions, extraction method, calibration and segmentation mask. The app keeps a temporary normalized photo on the device for analysis. If exact reproduction is needed, use **Share comparison photo** to keep it with the record. New comparisons do not go into history. Earlier numerical history entries remain accessible with their original experimental labels. Avoid personal information in photos and notes.
 
-The classroom app has no route to Gemini. The classroom Android release removes internet permission. The separate Android research build offers optional Gemini dye-pad identity checks for approved adult participants who enter their own API key. The on-device model is Google's MediaPipe MagicTouch, Apache-2.0. Model source: https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite. SHA-256: `e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25`. Model card and licensing: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MagicTouch.pdf.
+The Android classroom build runs without a Gemini account or API key and declares no internet permission. The separate Android research build offers optional Gemini dye-pad identity checks for approved adult participants. See the [MagicTouch model source, checksum and license](assets/models/NOTICE.md).
 
-See [measurement validation and rigor tracker](docs/measurement_validation.md), [classroom materials](docs/classroom_materials.md), and [release checks](docs/release.md). Lab validation, student pilots, physical-device testing, and signed distribution remain outstanding.
+See the [measurement validation and rigor tracker](docs/measurement_validation.md) and [classroom materials](docs/classroom_materials.md) for the teaching workflow and the evidence still needed for measurement claims.
+
+## Android classroom test build
+
+The signed Android v1.0.0 test APK was built from [commit `e50120f`](https://github.com/rithvick18/pH_Analyzer/commit/e50120f0ef09b2d6d38c05fed1a99be627d845c0). The signature and offline asset checks passed. Physical-device testing and review of the legacy phone-state and storage permissions added by TensorFlow Lite are pending. No APK is published on [GitHub Releases](https://github.com/rithvick18/pH_Analyzer/releases) yet. See the [release checklist](docs/release.md).
+
+- File: `pH-Analyzer-v1.0.0-classroom-e50120f.apk`
+- Android: 7.0 or later
+- SHA-256: `a0f96ee451687cf0b62455a0858d7483d050925c9ab60dc03dc62018184d9452`
+
+To test a copy of the APK:
+
+1. Transfer the file to the phone and open it from the file manager. If Android prompts, allow that file manager to install the app.
+2. Turn on airplane mode, launch **pH Analyzer**, and choose **Use default calibration**.
+3. Tap **Open live camera**, turn on **Demo image**, and tap **Use labeled demo**.
+4. Select a colored patch with **Dye pad** and a clean, nonoverlapping paper area with **Reference paper**. Tap **Compare colors** to see how the patch ranks against the known standards.
 
 ## Development
 
@@ -24,4 +39,4 @@ flutter test --no-pub
 python3 tool/check_offline_assets.py
 ```
 
-Android and iOS are the intended targets. CI's unsigned builds check compilation. Production identities, signing credentials, model and software redistribution notices, and tests of the exact signed candidate are needed for release.
+Android and iOS are the intended targets. CI checks compilation using unsigned builds. The APK above is for Android. iOS distribution requires a separately signed build.
