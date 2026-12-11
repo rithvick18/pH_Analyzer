@@ -313,18 +313,21 @@ class _ROISelectorState extends State<ROISelector> {
       final controlsPassed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Check session controls'),
+          scrollable: true,
+          title: const Text('Check your test results'),
           content: const Text(
-            'Before comparing an unknown, check the known-pH controls and blank using your instructor’s protocol. Continue only if those controls passed.',
+            'Follow your instructor’s procedure to test the samples with known pH '
+            'and the blank (a test without the unknown sample).\n\n'
+            'Continue only if all checks gave the expected results.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Controls not checked or failed'),
+              child: const Text('Go back'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Controls passed'),
+              child: const Text('All checks passed'),
             ),
           ],
         ),
