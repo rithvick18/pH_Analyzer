@@ -12,6 +12,14 @@ The Android classroom build runs without a Gemini account or API key and declare
 
 See the [measurement validation and rigor tracker](docs/measurement_validation.md) and [classroom materials](docs/classroom_materials.md) for the teaching workflow and the evidence still needed for measurement claims.
 
+## Rf Calculator
+
+Choose **Rf Calculator** at launch, then take a straight-on photograph of a developed TLC plate or paper chromatogram, or open an existing photo. Include the sample origin, the marked solvent front and the visible bands.
+
+Mark the origin and solvent front for a lane, then tap each band's center. Select a marker to reposition it and choose **Add lane** to measure another sample on the same photo. **View results** lists Rf for each band. Measurements are calculated on-device from distances along the marked lane. Use straight-on photos because the calculator uses the photo as captured, without perspective correction.
+
+Choose **pH Analyzer** at launch to open the existing dye-paper workflow.
+
 ## Android classroom test build
 
 The signed Android v1.0.0 test APK was built from [commit `e50120f`](https://github.com/rithvick18/pH_Analyzer/commit/e50120f0ef09b2d6d38c05fed1a99be627d845c0). The signature and offline asset checks passed. Physical-device testing and review of the legacy phone-state and storage permissions added by TensorFlow Lite are pending. No APK is published on [GitHub Releases](https://github.com/rithvick18/pH_Analyzer/releases) yet. See the [release checklist](docs/release.md).

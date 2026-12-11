@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import '../models/calibration_data.dart';
 import '../services/calibration_profile_service.dart';
+import '../services/measurement_photo_picker.dart';
 import '../widgets/measurement_page.dart';
 import 'calibration_manager_screen.dart';
 import 'home_screen.dart';
 
 class FirstRunScreen extends StatefulWidget {
-  const FirstRunScreen({super.key});
+  const FirstRunScreen({super.key, this.interruptedPhoto});
+
+  final InterruptedPhoto? interruptedPhoto;
   static const boxName = 'app_setup';
   static const completeKey = 'calibration_complete';
 
@@ -32,8 +35,11 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
           : await Hive.openBox<bool>(FirstRunScreen.boxName);
       await box.put(FirstRunScreen.completeKey, true);
       if (mounted) {
+        final interruptedPhoto = widget.interruptedPhoto;
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          MaterialPageRoute(
+            builder: (_) => HomeScreen(interruptedPhoto: interruptedPhoto),
+          ),
         );
       }
     } catch (_) {
@@ -56,6 +62,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return MeasurementPage(
+      showBack: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

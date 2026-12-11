@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'models/prediction_record.dart';
 import 'screens/home_screen.dart';
 import 'screens/first_run_screen.dart';
+import 'screens/measurement_selector.dart';
+import 'services/measurement_photo_picker.dart';
 import 'widgets/loading_screen.dart';
 import 'services/history_service.dart';
 import 'services/ph_analyzer.dart';
@@ -27,12 +29,11 @@ void main() async {
   };
 
   await Diagnostics.initialize();
-  runApp(const AppInitializer());
+  runApp(const MeasurementApp());
 }
 
-class PHAnalyzerApp extends StatelessWidget {
-  final bool setupComplete;
-  const PHAnalyzerApp({super.key, required this.setupComplete});
+class MeasurementApp extends StatelessWidget {
+  const MeasurementApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +43,9 @@ class PHAnalyzerApp extends StatelessWidget {
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
       themeMode: ThemeMode.system,
-      home: setupComplete ? const HomeScreen() : const FirstRunScreen(),
+      home: MeasurementSelector(
+        buildPh: (photo) => AppInitializer(interruptedPhoto: photo),
+      ),
     );
   }
 
@@ -92,13 +95,17 @@ class PHAnalyzerApp extends StatelessWidget {
 }
 
 class AppInitializer extends StatefulWidget {
-  const AppInitializer({super.key});
+  const AppInitializer({super.key, this.interruptedPhoto});
+
+  final InterruptedPhoto? interruptedPhoto;
 
   @override
   State<AppInitializer> createState() => _AppInitializerState();
 }
 
 class _AppInitializerState extends State<AppInitializer> {
+  static Future<void>? _startup;
+
   bool _initialized = false;
   bool _setupComplete = false;
   String? _errorMessage;
@@ -111,36 +118,12 @@ class _AppInitializerState extends State<AppInitializer> {
 
   Future<void> _initializeApp() async {
     try {
-      // Platform-specific initialization
-      debugPrint('Starting app initialization on $defaultTargetPlatform');
-
-      await Hive.initFlutter();
-      if (!Hive.isAdapterRegistered(0)) {
-        Hive.registerAdapter(PredictionRecordAdapter());
-      }
-      await HistoryService.getBox();
-      await PHAnalyzer().trainFromAssets();
-      final setupBox = await Hive.openBox<bool>(FirstRunScreen.boxName);
+      await (_startup ??= _preparePhStorage());
+      final setupBox = Hive.box<bool>(FirstRunScreen.boxName);
       _setupComplete = setupBox.get(
         FirstRunScreen.completeKey,
         defaultValue: false,
       )!;
-      try {
-        await HistoryService.cleanupOrphans();
-        final tempDir = await getTemporaryDirectory();
-        final analysisDir = Directory('${tempDir.path}/ph_analysis');
-        if (await analysisDir.exists()) {
-          await for (final entry in analysisDir.list(followLinks: false)) {
-            if (entry is File &&
-                DateTime.now().difference(await entry.lastModified()).inHours >=
-                    24) {
-              await entry.delete();
-            }
-          }
-        }
-      } on FileSystemException {
-        debugPrint('Temporary file cleanup deferred.');
-      }
 
       if (mounted) {
         setState(() {
@@ -148,6 +131,7 @@ class _AppInitializerState extends State<AppInitializer> {
         });
       }
     } catch (e) {
+      _startup = null;
       Diagnostics.record('initialization', e);
 
       if (mounted) {
@@ -156,6 +140,33 @@ class _AppInitializerState extends State<AppInitializer> {
               'Unable to open local history or calibration. Check available storage and retry. Existing history has not been cleared.';
         });
       }
+    }
+  }
+
+  static Future<void> _preparePhStorage() async {
+    debugPrint('Starting pH initialization on $defaultTargetPlatform');
+    await Hive.initFlutter();
+    if (!Hive.isAdapterRegistered(0)) {
+      Hive.registerAdapter(PredictionRecordAdapter());
+    }
+    await HistoryService.getBox();
+    await PHAnalyzer().trainFromAssets();
+    await Hive.openBox<bool>(FirstRunScreen.boxName);
+    try {
+      await HistoryService.cleanupOrphans();
+      final tempDir = await getTemporaryDirectory();
+      final analysisDir = Directory('${tempDir.path}/ph_analysis');
+      if (await analysisDir.exists()) {
+        await for (final entry in analysisDir.list(followLinks: false)) {
+          if (entry is File &&
+              DateTime.now().difference(await entry.lastModified()).inHours >=
+                  24) {
+            await entry.delete();
+          }
+        }
+      }
+    } on FileSystemException {
+      debugPrint('Temporary file cleanup deferred.');
     }
   }
 
@@ -169,23 +180,12 @@ class _AppInitializerState extends State<AppInitializer> {
 
   @override
   Widget build(BuildContext context) {
-    if (_errorMessage != null) {
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: ErrorScreen(
-          errorMessage: _errorMessage!,
-          onRetry: _retryInitialization,
-        ),
-      );
+    if (_errorMessage case final message?) {
+      return ErrorScreen(errorMessage: message, onRetry: _retryInitialization);
     }
-
-    if (!_initialized) {
-      return const MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: LoadingScreen(),
-      );
-    }
-
-    return PHAnalyzerApp(setupComplete: _setupComplete);
+    if (!_initialized) return const LoadingScreen();
+    return _setupComplete
+        ? HomeScreen(interruptedPhoto: widget.interruptedPhoto)
+        : FirstRunScreen(interruptedPhoto: widget.interruptedPhoto);
   }
 }

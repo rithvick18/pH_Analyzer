@@ -8,11 +8,13 @@ class MeasurementPage extends StatelessWidget {
     required this.child,
     this.action,
     this.maxWidth = 600,
+    this.showBack = false,
   });
 
   final Widget child;
   final Widget? action;
   final double maxWidth;
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +30,8 @@ class MeasurementPage extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    if (showBack && Navigator.canPop(context))
+                      const BackButton(),
                     SvgPicture.asset('assets/logo.svg', width: 24, height: 30),
                     const SizedBox(width: 10),
                     Expanded(

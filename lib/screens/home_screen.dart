@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/diagnostics.dart';
@@ -6,6 +5,7 @@ import '../services/gemini_validator_service.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/prediction_record.dart';
 import '../services/history_service.dart';
+import '../services/measurement_photo_picker.dart';
 import '../widgets/measurement_record_tile.dart';
 import '../widgets/measurement_page.dart';
 import 'guide_screen.dart';
@@ -17,7 +17,12 @@ import 'calibration_manager_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool openCaptureOnStart;
-  const HomeScreen({super.key, this.openCaptureOnStart = false});
+  final InterruptedPhoto? interruptedPhoto;
+  const HomeScreen({
+    super.key,
+    this.openCaptureOnStart = false,
+    this.interruptedPhoto,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -33,10 +38,12 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     HistoryService.revision.addListener(_loadRecentRecords);
     Future.microtask(() => _loadRecentRecords());
-    if (!widget.openCaptureOnStart) _recoverLostImage();
-    if (widget.openCaptureOnStart) {
+    if (widget.interruptedPhoto != null || widget.openCaptureOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
+        if (!mounted) return;
+        if (widget.interruptedPhoto case final photo?) {
+          _showRecoveredImage(photo);
+        } else {
           _openCamera();
         }
       });
@@ -49,36 +56,19 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _recoverLostImage() async {
-    if (!Platform.isAndroid) return;
-    try {
-      final response = await ImagePicker().retrieveLostData();
-      if (!mounted || response.isEmpty) return;
-      if (response.files?.isNotEmpty == true) {
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ROISelector(imagePath: response.files!.first.path),
+  void _showRecoveredImage(InterruptedPhoto photo) {
+    if (photo.path case final path?) {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => ROISelector(imagePath: path)));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The interrupted photo selection could not be restored. Please choose the photo again.',
           ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'The interrupted photo selection could not be restored. Please choose the photo again.',
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Photo recovery failed. Please select your photo again.',
-            ),
-          ),
-        );
-      }
+        ),
+      );
     }
   }
 
@@ -254,6 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return MeasurementPage(
       maxWidth: 1000,
+      showBack: true,
       action: IconButton(
         tooltip: 'Settings',
         icon: const Icon(Icons.settings_outlined),
