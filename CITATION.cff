@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use pH Lens in teaching or research, please cite this software and identify the build used."
+type: software
+title: "pH Lens"
+authors:
+  - given-names: "Rithvick"
+    family-names: "K M"
+version: "1.0.0+4"
+repository-code: "https://github.com/rithvick18/pH-Lens"
+url: "https://github.com/rithvick18/pH-Lens/releases/tag/v1.0.0-build4"
+license: Apache-2.0

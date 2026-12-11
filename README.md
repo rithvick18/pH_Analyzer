@@ -12,11 +12,27 @@ The Android classroom build runs without a Gemini account or API key and declare
 
 See the [measurement validation and rigor tracker](docs/measurement_validation.md) and [classroom materials](docs/classroom_materials.md) for the teaching workflow and the evidence still needed for measurement claims.
 
-## License
+## Source code and institutional development
+
+The complete original source code of the pH Lens application was generated using AI. This declaration covers the application code for both Android builds. Flutter, third-party libraries and the bundled MediaPipe model have their own provenance and licenses.
+
+We invite schools, colleges, universities and research groups to fork, adapt, validate and extend pH Lens. For example, a chemistry department can build a calibration profile for its own indicator, compare blinded samples against independent meter readings and share the protocol and results with the app version, lighting conditions and device models. See the [validation tracker](docs/measurement_validation.md).
+
+## Copyright and license
 
 The original pH Lens source code for both the offline classroom build and the Gemini research build is licensed under the [Apache License, Version 2.0](LICENSE). Third-party libraries and the bundled MagicTouch model retain their respective licenses.
 
+Copyright © 2026 Rithvick K M, developer and licensor of the original pH Lens application. The developer reports creating the software independently, on personal equipment and time, outside college coursework or assigned research. SNS College of Technology addresses independent development in its [product ownership provisions](https://snsct.org/innovation-startup-policy/).
+
 From **Choose a measurement**, open **About & licenses** for the measurement disclaimer and build information. Under **View licenses**, choose **pH Lens** for the app’s license or a third-party component for its notices. The license texts are available offline.
+
+## Privacy
+
+The classroom APK processes photos on the device. In the research APK, choosing **Send photo to Gemini** sends Google the full photo, the selected dye crop and its coordinates. Review the whole frame before sending. The [privacy policy](PRIVACY.md) explains key testing, Google’s data handling, local storage, sharing and deletion.
+
+## Academic citation
+
+When reporting results, cite the software and identify the build used. Software citation metadata for pH Lens 1.0.0 (Android build 4) is available in [CITATION.cff](CITATION.cff).
 
 ## Rf Calculator
 
@@ -28,12 +44,12 @@ Choose **Compare pH indicator colors** at launch to open the dye-paper workflow.
 
 ## Android test APKs
 
-The signed **v1.0.0 (build 4)** APKs are in the local `local-release/` folder. Both require Android 7.0 or later. They install side by side, and each can update its corresponding build 3 installation.
+Download a signed APK from the [pH Lens 1.0.0 (build 4) test release](https://github.com/rithvick18/pH-Lens/releases/tag/v1.0.0-build4). Both editions require Android 7.0 or later. They install side by side, and each can update its corresponding build 3 installation.
 
-| App on your phone | APK file in `local-release/` | SHA-256 |
+| App on your phone | Download | SHA-256 |
 | --- | --- | --- |
-| **pH Lens** (offline classroom) | `pH-Lens-v1.0.0-build4-classroom.apk` | `256c357e0e8d41ddce47f515c66907ca34d97d19773bc6d95f1ceff68d6f62af` |
-| **pH Lens Research** (optional Gemini checks) | `pH-Lens-v1.0.0-build4-research.apk` | `b4509298cf9efa2c1d77ebc101049e8dbaca82f6715b9d071e7c825aecbbaeb0` |
+| **pH Lens** (offline classroom) | [Classroom APK](https://github.com/rithvick18/pH-Lens/releases/download/v1.0.0-build4/pH-Lens-v1.0.0-build4-classroom.apk) | `256c357e0e8d41ddce47f515c66907ca34d97d19773bc6d95f1ceff68d6f62af` |
+| **pH Lens Research** (optional Gemini checks for approved adults) | [Research APK](https://github.com/rithvick18/pH-Lens/releases/download/v1.0.0-build4/pH-Lens-v1.0.0-build4-research.apk) | `b4509298cf9efa2c1d77ebc101049e8dbaca82f6715b9d071e7c825aecbbaeb0` |
 
 Both signatures and the bundled license entries were verified. Only the research APK requests internet permission. See the [release checklist](docs/release.md) for physical-device checks.
 

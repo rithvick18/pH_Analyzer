@@ -13,7 +13,7 @@ Create `android/key.properties` locally with `storeFile`, `storePassword`, `keyA
 
 Normal release builds fail if the application ID is missing/an example or signing configuration is incomplete. `PH_UNSIGNED_VALIDATION=true flutter build apk --release` is an explicit compile-only path used by CI. Its artifact is unsigned and must not be distributed as a production release. Do not set that flag for store uploads.
 
-## Private Android research APK
+## Android research APK
 
 Use the separate research build for approved adult participants. Set `PH_APPLICATION_ID` to the research build's application ID ending in `.research`, provision the signing key as above, and build one universal APK.
 
@@ -43,4 +43,6 @@ No cloud telemetry is enabled. Diagnostics are local and exclude image bytes, no
 
 ## Classroom candidate provenance
 
-Record the reviewed commit, Flutter and Dart versions, calibration hash, MagicTouch model SHA-256, dependency lockfile, exact signed artifact hashes, signing identities, device test results, and archival DOI or stable URL. Confirm all source and model files are included in a clean clone and verify model redistribution notices. Archive the exact signed binaries used in student pilots with the corresponding source. Reviewer instructions must identify supported operating systems, installation steps, an offline example, and the exact build. Physical-device checks and signing are pending until recorded with evidence.
+Record the reviewed commit, Flutter and Dart versions, calibration hash, MagicTouch model SHA-256, dependency lockfile, exact signed artifact hashes, signing identities, device test results, and archival DOI or stable URL. Confirm all source and model files are included in a clean clone and verify model redistribution notices. Archive the exact signed binaries used in student pilots with the corresponding source. Reviewer instructions must identify supported operating systems, installation steps, an offline example, and the exact build.
+
+For Android 1.0.0 build 4, both APK signatures verify with signer certificate SHA-256 `29c2ea2df85527a2ab5606b7634119d5e9d219858805e0d2c26ea8792b9469ad`. The released manifests specify Android API 24 as the minimum. Only the research APK includes the internet permission. Physical-device results have yet to be recorded. See the [release assets and file checksums](https://github.com/rithvick18/pH-Lens/releases/tag/v1.0.0-build4).
