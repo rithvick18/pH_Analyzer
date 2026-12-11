@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'models/prediction_record.dart';
 import 'screens/home_screen.dart';
 import 'screens/first_run_screen.dart';
@@ -15,6 +16,14 @@ import 'package:path_provider/path_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Flutter collects the app and model entries from the root NOTICES file.
+  LicenseRegistry.addLicense(() async* {
+    if (Platform.isAndroid || Platform.isIOS) {
+      yield LicenseEntryWithLineBreaks([
+        Platform.isAndroid ? 'LiteRT (TensorFlow Lite)' : 'TensorFlow Lite',
+      ], await rootBundle.loadString('assets/licenses/tensorflow-lite.txt'));
+    }
+  });
 
   // Enhanced error handling
   FlutterError.onError = (FlutterErrorDetails details) {

@@ -12,6 +12,12 @@ The Android classroom build runs without a Gemini account or API key and declare
 
 See the [measurement validation and rigor tracker](docs/measurement_validation.md) and [classroom materials](docs/classroom_materials.md) for the teaching workflow and the evidence still needed for measurement claims.
 
+## License
+
+The original pH Lens source code for both the offline classroom build and the Gemini research build is licensed under the [Apache License, Version 2.0](LICENSE). Third-party libraries and the bundled MagicTouch model retain their respective licenses.
+
+From **Choose a measurement**, open **About & licenses** for the measurement disclaimer and build information. Under **View licenses**, choose **pH Lens** for the app’s license or a third-party component for its notices. The license texts are available offline.
+
 ## Rf Calculator
 
 Choose **Rf Calculator** at launch, then take or open a straight-on photo of a developed TLC plate or paper chromatogram. Keep the bands, marked origin line, and marked solvent front visible. Place broad plates upright with the origin below the solvent front. A narrow horizontal strip with visible edges can also be detected. The calculator accepts visible-light and UV photos with clear marks.
@@ -20,20 +26,23 @@ The app opens the photo with one lane and preplaced dots for the start line, sol
 
 Choose **Compare pH indicator colors** at launch to open the dye-paper workflow.
 
-## Android classroom test build
+## Android test APKs
 
-The signed Android v1.0.0 test APK was built from [commit `e50120f`](https://github.com/rithvick18/pH-Lens/commit/e50120f0ef09b2d6d38c05fed1a99be627d845c0). The signature and offline asset checks passed. Physical-device testing and review of the legacy phone-state and storage permissions added by TensorFlow Lite are pending. No APK is published on [GitHub Releases](https://github.com/rithvick18/pH-Lens/releases) yet. See the [release checklist](docs/release.md).
+The signed **v1.0.0 (build 4)** APKs are in the local `local-release/` folder. Both require Android 7.0 or later. They install side by side, and each can update its corresponding build 3 installation.
 
-- File: `pH-Analyzer-v1.0.0-classroom-e50120f.apk`
-- Android: 7.0 or later
-- SHA-256: `a0f96ee451687cf0b62455a0858d7483d050925c9ab60dc03dc62018184d9452`
+| App on your phone | APK file in `local-release/` | SHA-256 |
+| --- | --- | --- |
+| **pH Lens** (offline classroom) | `pH-Lens-v1.0.0-build4-classroom.apk` | `256c357e0e8d41ddce47f515c66907ca34d97d19773bc6d95f1ceff68d6f62af` |
+| **pH Lens Research** (optional Gemini checks) | `pH-Lens-v1.0.0-build4-research.apk` | `b4509298cf9efa2c1d77ebc101049e8dbaca82f6715b9d071e7c825aecbbaeb0` |
 
-To test a copy of the APK:
+Both signatures and the bundled license entries were verified. Only the research APK requests internet permission. See the [release checklist](docs/release.md) for physical-device checks.
 
-1. Transfer the file to the phone and open it from the file manager. If Android prompts, allow that file manager to install the app.
-2. Turn on airplane mode, launch this test build (labeled **pH Analyzer**), and choose **Use default calibration**.
-3. Tap **Open live camera**, turn on **Demo image**, and tap **Use labeled demo**.
-4. Select a colored patch with **Dye pad** and a clean, nonoverlapping paper area with **Reference paper**. Tap **Compare colors** to see how the patch ranks against the known standards.
+### Check About & licenses on your phone
+
+1. Copy the APKs to your Android phone. Open each file in your file manager and tap **Install** or **Update**. If Android asks, allow the file manager to install apps from this source.
+2. Turn on airplane mode and open **pH Lens**. On **Choose a measurement**, tap **About & licenses**. Confirm the page says **Offline classroom build** and explains that optional Gemini checks are available in a separate Android research build.
+3. Scroll to **Software licenses**, tap **View licenses**, then tap **pH Lens** in the list. Confirm the full Apache License, Version 2.0 opens in airplane mode. You can also open **MediaPipe MagicTouch** to view its license and attribution.
+4. Repeat in **pH Lens Research**. Confirm the page says **Research build** and explains that choosing **Send photo to Gemini** sends the full photo and selected dye crop to Google. You can check the notices and license in airplane mode without setting up a Gemini API key.
 
 ## Development
 
@@ -47,4 +56,4 @@ flutter test --no-pub
 python3 tool/check_offline_assets.py
 ```
 
-Android and iOS are the intended targets. CI checks compilation using unsigned builds. The APK above is for Android. iOS distribution requires a separately signed build.
+Android and iOS are the intended targets. CI checks compilation using unsigned builds. iOS distribution requires a separately signed build.

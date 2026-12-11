@@ -1,3 +1,4 @@
+# The root NOTICES file sets the display names in the license list.
 name: ph_analyzer
 description: "On-device experimental pH estimates from test strip images."
 # The following line prevents the package from being accidentally published to
@@ -89,6 +90,7 @@ flutter:
   assets:
     - assets/calibration.json
     - assets/models/magic_touch.tflite
+    - assets/licenses/tensorflow-lite.txt
     - assets/Reference.jpeg
     - assets/logo.png
     - assets/logo.svg

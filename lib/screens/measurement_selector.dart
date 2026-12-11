@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../services/gemini_validator_service.dart';
 import '../services/measurement_photo_picker.dart';
 import '../widgets/measurement_page.dart';
+import 'app_notices_screen.dart';
 import 'rf_capture_screen.dart';
 
 class MeasurementSelector extends StatefulWidget {
@@ -75,6 +77,30 @@ class _MeasurementSelectorState extends State<MeasurementSelector> {
           ),
           const SizedBox(height: 8),
           const Text('Measure bands on a TLC plate or paper chromatogram.'),
+          const SizedBox(height: 24),
+          const Divider(),
+          const SizedBox(height: 8),
+          const Text(
+            GeminiValidatorService.researchBuild
+                ? 'Measurements work offline. This research build also offers '
+                      'optional online dye-pad checks with Gemini.'
+                : 'Measurements work offline. Optional Gemini dye-pad checks '
+                      'are available in a separate Android research build.',
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: enabled
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AppNoticesScreen(),
+                      ),
+                    )
+                  : null,
+              icon: const Icon(Icons.info_outline),
+              label: const Text('About & licenses'),
+            ),
+          ),
           if (_recovering) ...[
             const SizedBox(height: 24),
             const LinearProgressIndicator(
