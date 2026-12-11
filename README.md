@@ -14,9 +14,9 @@ See the [measurement validation and rigor tracker](docs/measurement_validation.m
 
 ## Rf Calculator
 
-Choose **Rf Calculator** at launch, then take a straight-on photograph of a developed TLC plate or paper chromatogram, or open an existing photo. Include the sample origin, the marked solvent front and the visible bands.
+Choose **Rf Calculator** at launch, then take or open a straight-on photo of a developed TLC plate or paper chromatogram. Fill the frame and keep the bands, marked origin line and marked solvent-front line visible, with the origin line below the solvent front. The calculator accepts visible-light and UV photos with clear marks.
 
-Mark the origin and solvent front for a lane, then tap each band's center. Select a marker to reposition it and choose **Add lane** to measure another sample on the same photo. **View results** lists Rf for each band. Measurements are calculated on-device from distances along the marked lane. Use straight-on photos because the calculator uses the photo as captured, without perspective correction.
+The app opens the photo with one lane and preplaced dots for the start line, solvent front, and bands. Tap a dot's label, then tap its correct position on the photo. A label marked **starter** is a suggested position. Place each starter dot on the corresponding mark in the photo to see the Rf estimate. Use **Add bands** for more spots in the same lane or **Add lane** to measure another lane. **View results** lists the estimates by lane. Rf is calculated from distances along the lane in the photo, without perspective correction.
 
 Choose **pH Analyzer** at launch to open the existing dye-paper workflow.
 

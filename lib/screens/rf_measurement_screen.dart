@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -5,16 +6,80 @@ import 'package:flutter/material.dart';
 
 import '../services/image_geometry.dart';
 import '../services/rf_calculator.dart';
+import '../services/rf_detector.dart';
+
+Offset? _toOffset(RfPoint? point) =>
+    point == null ? null : Offset(point.x, point.y);
 
 class _Lane {
+  _Lane();
+
+  factory _Lane.initial(Size size, List<DetectedRfLane> detected) {
+    final middle = size.width / 2;
+    DetectedRfLane? best;
+    var bestLandmarks = -1;
+    var bestDistance = double.infinity;
+    for (final candidate in detected) {
+      final landmarks =
+          (candidate.origin == null ? 0 : 1) +
+          (candidate.front == null ? 0 : 1) +
+          (candidate.bands.isEmpty ? 0 : 1);
+      final x =
+          (candidate.bands.firstOrNull ?? candidate.origin ?? candidate.front)
+              ?.x ??
+          middle;
+      final distance = (x - middle).abs();
+      if (landmarks > bestLandmarks ||
+          (landmarks == bestLandmarks && distance < bestDistance)) {
+        best = candidate;
+        bestLandmarks = landmarks;
+        bestDistance = distance;
+      }
+    }
+
+    final lane = _Lane()
+      ..origin = _toOffset(best?.origin)
+      ..front = _toOffset(best?.front)
+      ..bands.addAll([
+        for (final point in best?.bands ?? const <RfPoint>[])
+          Offset(point.x, point.y),
+      ]);
+    final x =
+        (lane.origin ?? lane.front ?? lane.bands.firstOrNull)?.dx ?? middle;
+    if (lane.origin == null) {
+      final lowest = lane.bands.fold<double>(lane.front?.dy ?? 0, (y, band) {
+        return math.max(y, band.dy);
+      });
+      lane.origin = Offset(
+        x,
+        math.max(size.height * .85, lowest + (size.height - lowest) * .15),
+      );
+      lane.starterMarks.add(_Mark.origin);
+    }
+    if (lane.front == null) {
+      final highest = lane.bands.fold(lane.origin!.dy, (y, band) {
+        return math.min(y, band.dy);
+      });
+      lane.front = Offset(x, math.min(size.height * .15, highest * .85));
+      lane.starterMarks.add(_Mark.front);
+    }
+    if (lane.bands.isEmpty) {
+      lane.bands.add(Offset.lerp(lane.origin, lane.front, .5)!);
+      lane.starterMarks.add(_Mark.band);
+    }
+    return lane;
+  }
+
   Offset? origin;
   Offset? front;
   final bands = <Offset>[];
+  // A starter band, when present, is always the first band in the lane.
+  final starterMarks = <_Mark>{};
 
   double? rf(Offset band) {
     final start = origin;
     final end = front;
-    if (start == null || end == null) return null;
+    if (start == null || end == null || starterMarks.isNotEmpty) return null;
     return calculateRf(
       origin: (x: start.dx, y: start.dy),
       front: (x: end.dx, y: end.dy),
@@ -23,7 +88,7 @@ class _Lane {
   }
 
   String? get error {
-    if (origin == null || front == null) return null;
+    if (origin == null || front == null || starterMarks.isNotEmpty) return null;
     if (origin == front) {
       return 'Mark the origin and solvent front at different points.';
     }
@@ -34,7 +99,11 @@ class _Lane {
   }
 
   bool get complete =>
-      origin != null && front != null && bands.isNotEmpty && error == null;
+      starterMarks.isEmpty &&
+      origin != null &&
+      front != null &&
+      bands.isNotEmpty &&
+      error == null;
 }
 
 enum _Mark { origin, front, band }
@@ -44,19 +113,21 @@ class RfMeasurementScreen extends StatefulWidget {
     super.key,
     required this.bytes,
     required this.imageSize,
+    this.detectedLanes = const [],
   });
 
   final Uint8List bytes;
   final Size imageSize;
+  final List<DetectedRfLane> detectedLanes;
 
   @override
   State<RfMeasurementScreen> createState() => _RfMeasurementScreenState();
 }
 
 class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
-  final _lanes = <_Lane>[_Lane()];
+  late final _lanes = [_Lane.initial(widget.imageSize, widget.detectedLanes)];
   int _active = 0;
-  _Mark _mark = _Mark.origin;
+  _Mark? _mark;
   int? _editingBand;
 
   _Lane get _lane => _lanes[_active];
@@ -64,11 +135,7 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
   void _selectLane(int index) {
     _active = index;
     _editingBand = null;
-    _mark = switch (_lane) {
-      _Lane(origin: null) => _Mark.origin,
-      _Lane(front: null) => _Mark.front,
-      _ => _Mark.band,
-    };
+    _mark = null;
   }
 
   void _place(Offset tap, ImageGeometry geometry) {
@@ -80,18 +147,32 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
         case _Mark.origin:
           _editingBand = null;
           _lane.origin = pixel;
-          _mark = _lane.front == null ? _Mark.front : _Mark.band;
+          _lane.starterMarks.remove(_Mark.origin);
+          _mark = _lane.front == null
+              ? _Mark.front
+              : _lane.bands.isEmpty
+              ? _Mark.band
+              : null;
         case _Mark.front:
           _editingBand = null;
           _lane.front = pixel;
-          _mark = _lane.origin == null ? _Mark.origin : _Mark.band;
+          _lane.starterMarks.remove(_Mark.front);
+          _mark = _lane.origin == null
+              ? _Mark.origin
+              : _lane.bands.isEmpty
+              ? _Mark.band
+              : null;
         case _Mark.band:
           if (_editingBand case final index?) {
             _lane.bands[index] = pixel;
+            if (index == 0) _lane.starterMarks.remove(_Mark.band);
             _editingBand = null;
+            _mark = null;
           } else {
             _lane.bands.add(pixel);
           }
+        case null:
+          break;
       }
     });
   }
@@ -107,7 +188,11 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
   }
 
   Widget _photo() {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final labelStyle = theme.textTheme.labelSmall!.copyWith(
+      color: Colors.white,
+    );
     return ColoredBox(
       color: colors.surfaceContainerHighest,
       child: LayoutBuilder(
@@ -118,7 +203,9 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
             child: GestureDetector(
               key: const Key('rf_photo'),
               behavior: HitTestBehavior.opaque,
-              onTapUp: (details) => _place(details.localPosition, geometry),
+              onTapUp: _mark == null
+                  ? null
+                  : (details) => _place(details.localPosition, geometry),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -131,9 +218,15 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
                     child: CustomPaint(
                       painter: _LaneMarks(
                         geometry: geometry,
+                        labelStyle: labelStyle,
                         origin: _lane.origin,
                         front: _lane.front,
-                        bands: List.of(_lane.bands),
+                        bands: [
+                          if (_mark == null)
+                            for (final lane in _lanes)
+                              if (lane != _lane) ..._bandMarks(lane),
+                          ..._bandMarks(_lane, active: true),
+                        ],
                       ),
                     ),
                   ),
@@ -146,33 +239,66 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
     );
   }
 
-  Widget _controls() {
+  List<_BandMark> _bandMarks(_Lane lane, {bool active = false}) => [
+    for (final (index, point) in lane.bands.indexed)
+      (
+        point: point,
+        label: switch (lane.rf(point)) {
+          final rf? => 'Band ${index + 1} · ${rf.toStringAsFixed(2)}',
+          null => 'Band ${index + 1}',
+        },
+        active: active,
+      ),
+  ];
+
+  String get _reviewInstruction {
+    if (_lane.starterMarks.isNotEmpty) {
+      return 'Tap a starter label, then tap where its dot belongs on the photo.';
+    }
+    return switch (_lane) {
+      _Lane(origin: null) => 'Tap Start line to mark where the sample began.',
+      _Lane(front: null) =>
+        'Tap Solvent front to mark how far the liquid went.',
+      _Lane(bands: []) => 'Tap Add bands to mark a spot.',
+      _ => 'Check the dots. To move one, tap its label, then tap the photo.',
+    };
+  }
+
+  String _label(String label, _Mark mark) =>
+      _lane.starterMarks.contains(mark) ? '$label · starter' : label;
+
+  Widget _controls({required bool compact}) {
     final colors = Theme.of(context).colorScheme;
+    final horizontalPadding = compact ? 12.0 : 16.0;
     final instruction = switch (_mark) {
-      _Mark.origin => 'Tap where the sample was applied.',
-      _Mark.front => 'Tap the solvent-front mark in this lane.',
+      _Mark.origin => 'Tap where the sample was first placed.',
+      _Mark.front => 'Tap the line that shows how far the liquid went.',
       _Mark.band =>
         _editingBand == null
-            ? 'Tap the center of each band.'
-            : 'Tap the new center for band ${_editingBand! + 1}.',
+            ? 'Tap the middle of each spot you want to add.'
+            : 'Tap the middle of spot ${_editingBand! + 1}.',
+      null => _reviewInstruction,
     };
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 4, horizontalPadding, 8),
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            DropdownButton<int>(
-              value: _active,
-              onChanged: (index) => setState(() => _selectLane(index!)),
-              items: [
-                for (var i = 0; i < _lanes.length; i++)
-                  DropdownMenuItem(value: i, child: Text('Lane ${i + 1}')),
-              ],
-            ),
-            if (_lanes.length > 1 && !_lane.complete)
+            if (_lanes.length == 1)
+              Text('Lane 1', style: Theme.of(context).textTheme.titleSmall)
+            else
+              DropdownButton<int>(
+                value: _active,
+                onChanged: (index) => setState(() => _selectLane(index!)),
+                items: [
+                  for (var i = 0; i < _lanes.length; i++)
+                    DropdownMenuItem(value: i, child: Text('Lane ${i + 1}')),
+                ],
+              ),
+            if (_lanes.length > 1)
               TextButton(
                 onPressed: () => setState(() {
                   _lanes.removeAt(_active);
@@ -185,6 +311,7 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
                   ? () => setState(() {
                       _lanes.add(_Lane());
                       _selectLane(_lanes.length - 1);
+                      _mark = _Mark.origin;
                     })
                   : null,
               icon: const Icon(Icons.add),
@@ -200,37 +327,49 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
           ),
         const SizedBox(height: 4),
         Wrap(
-          spacing: 8,
-          runSpacing: 4,
+          spacing: compact ? 6 : 8,
+          runSpacing: compact ? 0 : 4,
           children: [
             ChoiceChip(
-              label: const Text('Origin'),
+              label: Text(_label('Start line', _Mark.origin)),
               selected: _mark == _Mark.origin,
-              onSelected: (_) => setState(() => _mark = _Mark.origin),
+              onSelected: (selected) => setState(() {
+                _mark = selected ? _Mark.origin : null;
+                _editingBand = null;
+              }),
             ),
             ChoiceChip(
-              label: const Text('Solvent front'),
+              label: Text(_label('Solvent front', _Mark.front)),
               selected: _mark == _Mark.front,
-              onSelected: (_) => setState(() => _mark = _Mark.front),
+              onSelected: (selected) => setState(() {
+                _mark = selected ? _Mark.front : null;
+                _editingBand = null;
+              }),
             ),
             ChoiceChip(
               label: const Text('Add bands'),
               selected: _mark == _Mark.band && _editingBand == null,
-              onSelected: (_) => setState(() {
-                _mark = _Mark.band;
+              onSelected: (selected) => setState(() {
+                _mark = selected ? _Mark.band : null;
                 _editingBand = null;
               }),
             ),
-            for (var i = 0; i < _lane.bands.length; i++)
+            for (final (i, band) in _lane.bands.indexed)
               InputChip(
-                label: Text('Band ${i + 1}'),
+                label: Text(switch (_lane.rf(band)) {
+                  final rf? => 'Band ${i + 1} · Rf ${rf.toStringAsFixed(2)}',
+                  null when i == 0 => _label('Band 1', _Mark.band),
+                  null => 'Band ${i + 1}',
+                }),
                 selected: _mark == _Mark.band && _editingBand == i,
-                onSelected: (_) => setState(() {
-                  _mark = _Mark.band;
-                  _editingBand = i;
+                onSelected: (selected) => setState(() {
+                  _mark = selected ? _Mark.band : null;
+                  _editingBand = selected ? i : null;
                 }),
                 onDeleted: () => setState(() {
                   _lane.bands.removeAt(i);
+                  if (i == 0) _lane.starterMarks.remove(_Mark.band);
+                  _mark = null;
                   _editingBand = null;
                 }),
               ),
@@ -242,7 +381,7 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Mark chromatogram')),
+    appBar: AppBar(title: const Text('Review chromatogram')),
     body: SafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) => Column(
@@ -251,9 +390,9 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
             Expanded(child: _photo()),
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight * .42,
+                maxHeight: constraints.maxHeight * .46,
               ),
-              child: _controls(),
+              child: _controls(compact: constraints.maxWidth < 360),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -271,34 +410,53 @@ class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
   );
 }
 
+typedef _BandMark = ({Offset point, String label, bool active});
+
 class _LaneMarks extends CustomPainter {
   const _LaneMarks({
     required this.geometry,
+    required this.labelStyle,
     required this.origin,
     required this.front,
     required this.bands,
   });
 
   final ImageGeometry geometry;
+  final TextStyle labelStyle;
   final Offset? origin;
   final Offset? front;
-  final List<Offset> bands;
+  final List<_BandMark> bands;
 
   Offset _screen(Offset point) => point * geometry.scale + geometry.offset;
 
-  void _drawMark(Canvas canvas, Offset point, String label) {
+  void _drawMark(
+    Canvas canvas,
+    Offset point,
+    String label, {
+    bool active = true,
+  }) {
     final center = _screen(point);
-    final paint = Paint()..color = const Color(0xFF20473F);
+    final paint = Paint()
+      ..color = active ? const Color(0xFF20473F) : const Color(0xFF343F3B);
     canvas.drawCircle(center, 6, Paint()..color = Colors.white);
     canvas.drawCircle(center, 4, paint);
     final text = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: const TextStyle(color: Colors.white, fontSize: 11),
-      ),
+      text: TextSpan(text: label, style: labelStyle),
       textDirection: TextDirection.ltr,
     )..layout();
-    final position = center + const Offset(9, -8);
+    final x = center.dx + 12 + text.width <= geometry.viewport.width
+        ? center.dx + 9
+        : center.dx - text.width - 9;
+    final position = Offset(
+      x.clamp(
+        3,
+        (geometry.viewport.width - text.width - 3).clamp(3, double.infinity),
+      ),
+      (center.dy - 8).clamp(
+        3,
+        (geometry.viewport.height - text.height - 3).clamp(3, double.infinity),
+      ),
+    );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         (position & text.size).inflate(3),
@@ -322,17 +480,18 @@ class _LaneMarks extends CustomPainter {
             ..strokeWidth = 2,
         );
       }
-      _drawMark(canvas, start, 'O');
+      _drawMark(canvas, start, 'Start');
     }
-    if (front case final end?) _drawMark(canvas, end, 'F');
-    for (var i = 0; i < bands.length; i++) {
-      _drawMark(canvas, bands[i], '${i + 1}');
+    if (front case final end?) _drawMark(canvas, end, 'Front');
+    for (final band in bands) {
+      _drawMark(canvas, band.point, band.label, active: band.active);
     }
   }
 
   @override
   bool shouldRepaint(covariant _LaneMarks oldDelegate) =>
       geometry != oldDelegate.geometry ||
+      labelStyle != oldDelegate.labelStyle ||
       origin != oldDelegate.origin ||
       front != oldDelegate.front ||
       !listEquals(bands, oldDelegate.bands);

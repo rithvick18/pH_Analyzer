@@ -7,9 +7,19 @@ import '../services/measurement_photo_picker.dart';
 import 'rf_measurement_screen.dart';
 
 class RfCaptureScreen extends StatefulWidget {
-  const RfCaptureScreen({super.key, this.interruptedPhoto});
+  const RfCaptureScreen({
+    super.key,
+    this.interruptedPhoto,
+    this.choosePhoto = _chooseChromatogram,
+  });
 
   final InterruptedPhoto? interruptedPhoto;
+  final Future<String?> Function(ImageSource) choosePhoto;
+
+  static Future<String?> _chooseChromatogram(ImageSource source) async {
+    final photo = await MeasurementPhotoPicker.pickChromatogram(source);
+    return photo?.path;
+  }
 
   @override
   State<RfCaptureScreen> createState() => _RfCaptureScreenState();
@@ -42,13 +52,15 @@ class _RfCaptureScreenState extends State<RfCaptureScreen> {
     try {
       final path = await select();
       if (path == null || !mounted) return;
-      final photo = await compute(prepareImagePixels, path);
+      final result = await compute(prepareRfPhoto, path);
       if (!mounted) return;
+      final photo = result.photo;
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => RfMeasurementScreen(
             bytes: photo.bytes,
             imageSize: Size(photo.width.toDouble(), photo.height.toDouble()),
+            detectedLanes: result.lanes,
           ),
         ),
       );
@@ -64,10 +76,8 @@ class _RfCaptureScreenState extends State<RfCaptureScreen> {
     }
   }
 
-  Future<void> _pick(ImageSource source) => _openPhoto(() async {
-    final photo = await MeasurementPhotoPicker.pickChromatogram(source);
-    return photo?.path;
-  });
+  Future<void> _pick(ImageSource source) =>
+      _openPhoto(() => widget.choosePhoto(source));
 
   @override
   Widget build(BuildContext context) {
@@ -86,8 +96,9 @@ class _RfCaptureScreenState extends State<RfCaptureScreen> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Photograph the developed TLC plate or paper straight-on. '
-                  'Keep the sample origin, marked solvent front, and bands visible.',
+                  'Take a straight-on photo of the plate or paper. Keep the '
+                  'spots, the starting line, and the line the liquid reached '
+                  'in view, with the starting line below the spots.',
                 ),
                 const SizedBox(height: 24),
                 FilledButton.icon(
@@ -104,7 +115,7 @@ class _RfCaptureScreenState extends State<RfCaptureScreen> {
                 if (_busy) ...[
                   const SizedBox(height: 16),
                   const LinearProgressIndicator(
-                    semanticsLabel: 'Opening photo',
+                    semanticsLabel: 'Analyzing chromatogram photo',
                   ),
                 ],
                 if (_error case final error?) ...[
