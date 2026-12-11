@@ -199,7 +199,7 @@ void main() {
     expect(find.text('Choose from gallery'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('pH Analyzer'));
+    await tester.tap(find.text('Compare pH indicator colors'));
     await tester.pumpAndSettle();
     expect(find.text('pH mode'), findsOneWidget);
   });

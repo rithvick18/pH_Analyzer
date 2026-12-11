@@ -63,7 +63,7 @@ class _MeasurementSelectorState extends State<MeasurementSelector> {
           OutlinedButton.icon(
             onPressed: enabled ? () => _open(isRf: false) : null,
             icon: const Icon(Icons.colorize_outlined),
-            label: const Text('pH Analyzer'),
+            label: const Text('Compare pH indicator colors'),
           ),
           const SizedBox(height: 8),
           const Text('Compare indicator paper with known dye standards.'),

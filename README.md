@@ -1,4 +1,4 @@
-# pH Analyzer
+# pH Lens
 
 A Flutter classroom app for exploring a custom pH-sensitive dye with CIELAB color comparisons. Students compare a selected dye region and same-photo reference paper with known standards. New classroom comparisons do not report a numerical sample pH because the dye and method have not yet been independently validated. ±0.5 pH is a research target, not an established uncertainty.
 
@@ -18,11 +18,11 @@ Choose **Rf Calculator** at launch, then take or open a straight-on photo of a d
 
 The app opens the photo with one lane and preplaced dots for the start line, solvent front, and bands. Tap a dot's label, then tap its correct position on the photo. A label marked **starter** is a suggested position. Place each starter dot on the corresponding mark in the photo to see the Rf estimate. Use **Add bands** for more spots in the same lane or **Add lane** to measure another lane. **View results** lists the estimates by lane. Rf is calculated from distances along the lane in the photo, without perspective correction.
 
-Choose **pH Analyzer** at launch to open the existing dye-paper workflow.
+Choose **Compare pH indicator colors** at launch to open the dye-paper workflow.
 
 ## Android classroom test build
 
-The signed Android v1.0.0 test APK was built from [commit `e50120f`](https://github.com/rithvick18/pH_Analyzer/commit/e50120f0ef09b2d6d38c05fed1a99be627d845c0). The signature and offline asset checks passed. Physical-device testing and review of the legacy phone-state and storage permissions added by TensorFlow Lite are pending. No APK is published on [GitHub Releases](https://github.com/rithvick18/pH_Analyzer/releases) yet. See the [release checklist](docs/release.md).
+The signed Android v1.0.0 test APK was built from [commit `e50120f`](https://github.com/rithvick18/pH-Lens/commit/e50120f0ef09b2d6d38c05fed1a99be627d845c0). The signature and offline asset checks passed. Physical-device testing and review of the legacy phone-state and storage permissions added by TensorFlow Lite are pending. No APK is published on [GitHub Releases](https://github.com/rithvick18/pH-Lens/releases) yet. See the [release checklist](docs/release.md).
 
 - File: `pH-Analyzer-v1.0.0-classroom-e50120f.apk`
 - Android: 7.0 or later
@@ -31,7 +31,7 @@ The signed Android v1.0.0 test APK was built from [commit `e50120f`](https://git
 To test a copy of the APK:
 
 1. Transfer the file to the phone and open it from the file manager. If Android prompts, allow that file manager to install the app.
-2. Turn on airplane mode, launch **pH Analyzer**, and choose **Use default calibration**.
+2. Turn on airplane mode, launch this test build (labeled **pH Analyzer**), and choose **Use default calibration**.
 3. Tap **Open live camera**, turn on **Demo image**, and tap **Use labeled demo**.
 4. Select a colored patch with **Dye pad** and a clean, nonoverlapping paper area with **Reference paper**. Tap **Compare colors** to see how the patch ranks against the known standards.
 

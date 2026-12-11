@@ -13,7 +13,7 @@ class LoadingScreen extends StatelessWidget {
             const CircularProgressIndicator(),
             const SizedBox(height: 24),
             Text(
-              'Initializing pH_analyzer...',
+              'Initializing pH Lens...',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
