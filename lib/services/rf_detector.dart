@@ -9,16 +9,25 @@ typedef DetectedRfLane = ({
   RfPoint? front,
   List<RfPoint> bands,
 });
+typedef RfStarterAxis = ({RfPoint origin, RfPoint front});
+typedef RfDetection = ({
+  List<DetectedRfLane> lanes,
+  RfStarterAxis? starterAxis,
+});
 
-/// Estimates landmarks on an upright, straight-on chromatogram with pencil
-/// or ink reference lines. Unresolved references are left for manual marking.
-List<DetectedRfLane> detectRfLanes(img.Image photo) {
+List<DetectedRfLane> detectRfLanes(img.Image photo) =>
+    detectRfPhoto(photo).lanes;
+
+/// Estimates landmarks in photo coordinates, including on a sideways paper strip.
+RfDetection detectRfPhoto(img.Image photo) {
   const maxDimension = 480;
   final longestSide = math.max(photo.width, photo.height);
   final scale = math.min(1.0, maxDimension / longestSide);
   final width = (photo.width * scale).round();
   final height = (photo.height * scale).round();
-  if (math.min(width, height) < 32) return const [];
+  if (math.min(width, height) < 32) {
+    return (lanes: const [], starterAxis: null);
+  }
   final image = longestSide > maxDimension
       ? img.copyResize(
           photo,
@@ -27,9 +36,80 @@ List<DetectedRfLane> detectRfLanes(img.Image photo) {
           interpolation: img.Interpolation.average,
         )
       : photo;
+  RfPoint toPhoto(RfPoint point) => (
+    x: (point.x + .5) * photo.width / width,
+    y: (point.y + .5) * photo.height / height,
+  );
+
   final pixels = _Pixels(image);
-  var (origin, front) = _findReferenceLines(pixels);
-  var spots = _findSpots(pixels, origin: origin, front: front);
+  final strip = width >= height * 1.12 ? _findHorizontalStrip(pixels) : null;
+  if (strip != null) {
+    final inset = math.max(1, (strip.bottom - strip.top) ~/ 16);
+    final top = strip.top + inset;
+    final crop = img.copyCrop(
+      image,
+      x: 0,
+      y: top,
+      width: width,
+      height: strip.bottom - top - inset,
+    );
+    final ink = _findEndSpot(_Pixels(crop));
+    final originOnRight = ink == null || ink >= width / 2;
+    final upright = _Pixels(
+      img.copyRotate(crop, angle: originOnRight ? 90 : -90),
+    );
+    final originY = ink == null
+        ? null
+        : (originOnRight ? ink : width - 1 - ink);
+    RfPoint fromStrip(RfPoint point) => originOnRight
+        ? toPhoto((x: point.y, y: top + crop.height - 1 - point.x))
+        : toPhoto((x: width - 1 - point.y, y: top + point.x));
+    final middle = upright.middleX;
+    final starter = (
+      origin: fromStrip((x: middle, y: originY ?? width * .85)),
+      front: fromStrip((x: middle, y: width * .15)),
+    );
+    final (origin, front) = _findReferenceLines(upright);
+    // A sideways strip has no inherent up direction. Use an end spot to
+    // corroborate the origin, and require both marks before looking for bands.
+    if (originY == null ||
+        origin == null ||
+        front == null ||
+        (origin.centerY - originY).abs() > width * .05 ||
+        !_followsStrip(origin, front, upright.width)) {
+      return (lanes: const [], starterAxis: starter);
+    }
+    return (
+      lanes: _detectLanes(
+        upright,
+        fromStrip,
+        origin: origin,
+        front: front,
+        narrowStrip: true,
+      ),
+      starterAxis: starter,
+    );
+  }
+  final (origin, front) = _findReferenceLines(pixels);
+  return (
+    lanes: _detectLanes(pixels, toPhoto, origin: origin, front: front),
+    starterAxis: null,
+  );
+}
+
+List<DetectedRfLane> _detectLanes(
+  _Pixels pixels,
+  RfPoint Function(RfPoint) toPhoto, {
+  required _ReferenceLine? origin,
+  required _ReferenceLine? front,
+  bool narrowStrip = false,
+}) {
+  var spots = _findSpots(
+    pixels,
+    origin: origin,
+    front: front,
+    narrowStrip: narrowStrip,
+  );
   if (origin == null && front != null) {
     origin = _findDottedOrigin(pixels, front, spots);
     if (origin != null) {
@@ -41,11 +121,6 @@ List<DetectedRfLane> detectRfLanes(img.Image photo) {
     _ => origin?.slope ?? front?.slope ?? 0,
   };
   final groups = _groupSpots(spots, slope, pixels.width);
-
-  RfPoint toPhoto(RfPoint point) => (
-    x: (point.x + .5) * photo.width / pixels.width,
-    y: (point.y + .5) * photo.height / pixels.height,
-  );
 
   RfPoint? intersect(_ReferenceLine? line, double across) {
     if (line == null) return null;
@@ -76,6 +151,100 @@ List<DetectedRfLane> detectRfLanes(img.Image photo) {
         bands: group.spots.map(toPhoto).toList(),
       ),
   ];
+}
+
+bool _followsStrip(_ReferenceLine origin, _ReferenceLine front, int breadth) {
+  final meanSlope = (origin.slope + front.slope) / 2;
+  final distance = origin.centerY - front.centerY;
+  // Oblique creases and shadows can look like cross-strip marks. A measured
+  // lane normal to both marks should stay near the strip's long axis.
+  return (meanSlope * distance).abs() <= breadth * .2;
+}
+
+({int top, int bottom})? _findHorizontalStrip(_Pixels pixels) {
+  final _Pixels(:width, :height, :red, :green, :blue) = pixels;
+  // A median across the frame keeps handwriting, spots, and glare from
+  // voting as the long edges. RGB steps also work under colored UV light.
+  const samples = 25;
+  final columns = [
+    for (var i = 0; i < samples; i++)
+      (width * (.12 + .76 * i / (samples - 1))).round(),
+  ];
+  final radius = (height * .011).round().clamp(2, 5);
+  final minThickness = math.max(24, (width * .09).round());
+  final maxThickness = (width * .33).round();
+  ({int top, int bottom})? strip;
+  var best = 0.0;
+  for (final channel in [red, green, blue]) {
+    final profile = [
+      for (var y = 0; y < height; y++)
+        ([for (final x in columns) channel[y * width + x]]
+          ..sort())[samples ~/ 2],
+    ];
+    final edges = <({int row, double strength})>[];
+    for (var y = radius * 2; y < height - radius * 2; y++) {
+      final step = profile[y + radius] - profile[y - radius];
+      final drift =
+          profile[y + 2 * radius] -
+          profile[y + radius] +
+          profile[y - radius] -
+          profile[y - 2 * radius];
+      final sharpness = step - drift;
+      if (step.abs() >= 7 && sharpness.abs() >= 6 && step * sharpness > 0) {
+        edges.add((row: y, strength: sharpness.toDouble()));
+      }
+    }
+    for (final (i, top) in edges.indexed) {
+      for (var j = i + 1; j < edges.length; j++) {
+        final bottom = edges[j];
+        final thickness = bottom.row - top.row;
+        if (thickness > maxThickness) break;
+        if (thickness < minThickness || top.strength * bottom.strength >= 0) {
+          continue;
+        }
+        final first = top.strength.abs(), second = bottom.strength.abs();
+        final score =
+            math.min(first, second) +
+            .2 * math.min(35, math.max(first, second));
+        if (score > best) {
+          strip = (top: top.row, bottom: bottom.row);
+          best = score;
+        }
+      }
+    }
+  }
+  return strip;
+}
+
+double? _findEndSpot(_Pixels strip) {
+  final _Pixels(:width, :height, :lightness) = strip;
+  final center = height ~/ 2;
+  final half = math.max(2, height ~/ 9);
+  final light = _boxBlur(lightness, width, height, radiusX: 3, radiusY: half);
+  final radius = math.max(8, (height * .44).round());
+  ({int x, double contrast}) strongest(int start, int end) {
+    var peak = (x: start, contrast: 0.0);
+    for (
+      var x = math.max(start, radius);
+      x < math.min(end, width - radius);
+      x++
+    ) {
+      final index = center * width + x;
+      final contrast =
+          math.min(light[index - radius], light[index + radius]) - light[index];
+      if (contrast > peak.contrast) peak = (x: x, contrast: contrast);
+    }
+    return peak;
+  }
+
+  final left = strongest((width * .08).round(), (width * .30).round());
+  final right = strongest((width * .70).round(), (width * .92).round());
+  final (spot, other) = left.contrast > right.contrast
+      ? (left, right)
+      : (right, left);
+  return spot.contrast >= 15 && spot.contrast > other.contrast * 1.5
+      ? spot.x.toDouble()
+      : null;
 }
 
 class _Pixels {
@@ -328,10 +497,11 @@ List<RfPoint> _findSpots(
   _Pixels pixels, {
   required _ReferenceLine? origin,
   required _ReferenceLine? front,
+  bool narrowStrip = false,
 }) {
   final _Pixels(:width, :height, :red, :green, :blue) = pixels;
   final score = Float32List(width * height);
-  final rx = math.max(5, (width * .09).round());
+  final rx = math.max(5, (width * (narrowStrip ? .16 : .09)).round());
   final ry = math.max(3, (height * .018).round()) * width;
   final verticalRadius = math.max(4, (height * .075).round());
   final blurRadius = (width * .018).round().clamp(1, 5);
@@ -444,7 +614,7 @@ List<RfPoint> _findSpots(
         bottom < height - marginY - 1 &&
         spotWidth >= 5 &&
         spotHeight >= 4 &&
-        spotWidth <= width * .22 &&
+        spotWidth <= width * (narrowStrip ? .46 : .22) &&
         spotHeight <= height * .18 &&
         spotWidth / spotHeight <= 9 &&
         spotHeight / spotWidth <= 4 &&

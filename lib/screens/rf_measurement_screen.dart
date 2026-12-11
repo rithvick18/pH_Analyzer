@@ -14,7 +14,11 @@ Offset? _toOffset(RfPoint? point) =>
 class _Lane {
   _Lane();
 
-  factory _Lane.initial(Size size, List<DetectedRfLane> detected) {
+  factory _Lane.initial(
+    Size size,
+    List<DetectedRfLane> detected,
+    RfStarterAxis? starterAxis,
+  ) {
     final middle = size.width / 2;
     DetectedRfLane? best;
     var bestLandmarks = -1;
@@ -50,17 +54,21 @@ class _Lane {
       final lowest = lane.bands.fold<double>(lane.front?.dy ?? 0, (y, band) {
         return math.max(y, band.dy);
       });
-      lane.origin = Offset(
-        x,
-        math.max(size.height * .85, lowest + (size.height - lowest) * .15),
-      );
+      lane.origin =
+          _toOffset(starterAxis?.origin) ??
+          Offset(
+            x,
+            math.max(size.height * .85, lowest + (size.height - lowest) * .15),
+          );
       lane.starterMarks.add(_Mark.origin);
     }
     if (lane.front == null) {
       final highest = lane.bands.fold(lane.origin!.dy, (y, band) {
         return math.min(y, band.dy);
       });
-      lane.front = Offset(x, math.min(size.height * .15, highest * .85));
+      lane.front =
+          _toOffset(starterAxis?.front) ??
+          Offset(x, math.min(size.height * .15, highest * .85));
       lane.starterMarks.add(_Mark.front);
     }
     if (lane.bands.isEmpty) {
@@ -114,18 +122,22 @@ class RfMeasurementScreen extends StatefulWidget {
     required this.bytes,
     required this.imageSize,
     this.detectedLanes = const [],
+    this.starterAxis,
   });
 
   final Uint8List bytes;
   final Size imageSize;
   final List<DetectedRfLane> detectedLanes;
+  final RfStarterAxis? starterAxis;
 
   @override
   State<RfMeasurementScreen> createState() => _RfMeasurementScreenState();
 }
 
 class _RfMeasurementScreenState extends State<RfMeasurementScreen> {
-  late final _lanes = [_Lane.initial(widget.imageSize, widget.detectedLanes)];
+  late final _lanes = [
+    _Lane.initial(widget.imageSize, widget.detectedLanes, widget.starterAxis),
+  ];
   int _active = 0;
   _Mark? _mark;
   int? _editingBand;

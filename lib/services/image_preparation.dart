@@ -13,16 +13,16 @@ typedef PreparedImagePixels = ({Uint8List bytes, int width, int height});
 PreparedImagePixels prepareImagePixels(String path) =>
     _encodePixels(_loadPreparedImage(path));
 
-({PreparedImagePixels photo, List<DetectedRfLane> lanes}) prepareRfPhoto(
+({PreparedImagePixels photo, RfDetection detection}) prepareRfPhoto(
   String path,
 ) {
   final image = _loadPreparedImage(path);
   final photo = _encodePixels(image);
   try {
-    return (photo: photo, lanes: detectRfLanes(image));
+    return (photo: photo, detection: detectRfPhoto(image));
   } catch (error) {
     Diagnostics.record('chromatogram detection', error);
-    return (photo: photo, lanes: const []);
+    return (photo: photo, detection: (lanes: const [], starterAxis: null));
   }
 }
 

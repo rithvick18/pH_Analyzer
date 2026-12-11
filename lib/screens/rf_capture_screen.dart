@@ -60,7 +60,8 @@ class _RfCaptureScreenState extends State<RfCaptureScreen> {
           builder: (_) => RfMeasurementScreen(
             bytes: photo.bytes,
             imageSize: Size(photo.width.toDouble(), photo.height.toDouble()),
-            detectedLanes: result.lanes,
+            detectedLanes: result.detection.lanes,
+            starterAxis: result.detection.starterAxis,
           ),
         ),
       );
@@ -98,7 +99,7 @@ class _RfCaptureScreenState extends State<RfCaptureScreen> {
                 const Text(
                   'Take a straight-on photo of the plate or paper. Keep the '
                   'spots, the starting line, and the line the liquid reached '
-                  'in view, with the starting line below the spots.',
+                  'in view.',
                 ),
                 const SizedBox(height: 24),
                 FilledButton.icon(

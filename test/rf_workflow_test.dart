@@ -150,6 +150,37 @@ void main() {
     expect(_rf(lane, lane.bands.single), closeTo(.50, .025));
   });
 
+  test('reads a sideways strip with its start at either end', () {
+    final strip = _sidewaysStrip();
+    for (final (image, originX, frontX) in [
+      (strip, 410, 77),
+      (img.flipHorizontal(img.Image.from(strip)), 69, 402),
+    ]) {
+      final detection = detectRfPhoto(image);
+      final lane = detection.lanes.single;
+      expect(lane.origin!.x, closeTo(originX, 4));
+      expect(lane.front!.x, closeTo(frontX, 4));
+      expect(lane.origin!.y, closeTo(94, 5));
+      expect(lane.front!.y, closeTo(94, 5));
+      expect(lane.bands.single.y, closeTo(94, 5));
+      expect(_rf(lane, lane.bands.single), closeTo(.50, .02));
+    }
+  });
+
+  test(
+    'keeps starter dots on the sideways strip when the front is unclear',
+    () {
+      final image = _sidewaysStrip(marked: false);
+      final detection = detectRfPhoto(image);
+      expect(detection.lanes, isEmpty);
+      final axis = detection.starterAxis!;
+      expect(axis.origin.x, closeTo(410, 10));
+      expect(axis.front.x, lessThan(100));
+      expect(axis.origin.y, inInclusiveRange(66, 120));
+      expect(axis.front.y, axis.origin.y);
+    },
+  );
+
   testWidgets('selector opens either mode and allows switching back', (
     tester,
   ) async {
@@ -442,6 +473,60 @@ void main() {
 
 double? _rf(DetectedRfLane lane, RfPoint band) =>
     calculateRf(origin: lane.origin!, front: lane.front!, band: band);
+
+img.Image _sidewaysStrip({bool marked = true}) {
+  final photo = img.Image(width: 480, height: 360);
+  img.fill(photo, color: img.ColorRgb8(72, 70, 190));
+  for (var y = 54; y < 133; y++) {
+    final shade = y - 54;
+    img.drawLine(
+      photo,
+      x1: 15,
+      y1: y,
+      x2: 465,
+      y2: y,
+      color: img.ColorRgb8(100 - shade ~/ 5, 65 - shade ~/ 6, 170 - shade ~/ 4),
+    );
+  }
+  // The lower edge and its shadow should not be counted as bands.
+  img.drawLine(
+    photo,
+    x1: 15,
+    y1: 133,
+    x2: 465,
+    y2: 133,
+    thickness: 3,
+    color: img.ColorRgb8(18, 12, 78),
+  );
+  if (marked) {
+    for (final x in [77, 410]) {
+      img.drawLine(
+        photo,
+        x1: x,
+        y1: 55,
+        x2: x,
+        y2: 132,
+        thickness: 3,
+        color: img.ColorRgb8(55, 38, 118),
+      );
+    }
+  }
+  img.fillCircle(
+    photo,
+    x: 410,
+    y: 94,
+    radius: 15,
+    color: img.ColorRgb8(2, 0, 32),
+  );
+  img.fillCircle(
+    photo,
+    x: 244,
+    y: 94,
+    radius: 8,
+    color: img.ColorRgb8(23, 12, 65),
+  );
+  return photo;
+}
 
 img.Image _chromatogram({
   bool origin = true,
