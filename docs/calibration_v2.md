@@ -4,7 +4,7 @@ The eight anchors in `assets/calibration.json` are the user-supplied dye and
 background RGB measurements, sorted by pH. Version 2 distinguishes this dataset
 from the previous bundled calibration in saved measurement provenance.
 
-This file is a required experimental reference profile. It has not been independently validated for quantitative pH determination. In Calibration Manager, users can create and select their own experimental profiles. Study observations and independent validation results belong in the manuscript and Supporting Information.
+This file is a required experimental reference profile. It has not been independently validated for quantitative pH determination. In Calibration Manager, users can create and select their own experimental profiles. Study observations and independent validation results belong in the manuscript and Supporting Information. The archived eight-anchor file has SHA-256 `5048bc2b9db0e06636ca189d44549cc20abfaf39fb9fc5b94e447f771ffe9f13`.
 
 ## Approximation between references
 

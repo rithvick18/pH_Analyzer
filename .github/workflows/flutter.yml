@@ -76,7 +76,7 @@ jobs:
       - run: python3 tool/check_offline_assets.py build/app/outputs/flutter-apk/app-release.apk
       - run: flutter build apk --release --no-pub --dart-define=PH_GEMINI_RESEARCH=true
   signed-apks:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && vars.PH_CI_SIGNING == 'true'
     needs: [test, android-compile, ios-compile]
     runs-on: ubuntu-latest
     timeout-minutes: 40
