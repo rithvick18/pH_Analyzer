@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../app_version.dart';
 import 'package:flutter/services.dart';
 import '../services/diagnostics.dart';
 import '../services/gemini_validator_service.dart';
@@ -220,7 +222,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const ListTile(
                   leading: Icon(Icons.info_outline),
                   title: Text('pH Lens Version'),
-                  subtitle: Text('1.0.0 (Build 1)'),
+                  subtitle: Text(appVersion),
                 ),
                 const SizedBox(height: 16),
               ],

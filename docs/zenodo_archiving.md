@@ -1,0 +1,24 @@
+# Archiving and citing pH Lens
+
+## First indexed release
+
+The maintainer has enabled automatic archival for `rithvick18/pH-Lens`. The approval unit is one reviewed source commit plus its two signed APKs and checksum manifest. Verify the actual study version separately from lab or device records.
+
+1. Complete the checks in [release engineering](release.md). Record the full commit, tag, binary hashes and certificate. Keep the GitHub release unpublished until the maintainer explicitly approves publication.
+2. After approval, push the reviewed commit and create the agreed new tag at that exact commit. Confirm the remote tag resolves to it. Wait for the required checks. Attach the approved APKs and SHA256SUMS to a draft, verify their hashes, add the release notes, and publish once.
+3. Open the repository entry in Zenodo's GitHub panel. Wait for processing and open the resulting record. Match the tag, version, creator, license and publication date to GitHub. Download and compare the archived source tree with the approved commit, including calibration and model hashes. Inspect the files listed on the record.
+4. Retrieve both identifiers from the record and verify their DOI links resolve. Copy Zenodo's official badge Markdown to the README on the default branch. Use the version DOI for the academic citation and label a concept badge if used. Add the verified date and DOI to the default branch citation metadata for this version. Leave the archived tag at its original commit.
+
+Zenodo supports the root CITATION.cff. A .zenodo.json would take precedence and is unnecessary here. The publication date is recorded on publication. For a failed deposit, inspect the Errors panel and seek a retry or support for the original release before considering another software version. [Zenodo metadata](https://help.zenodo.org/docs/vcs/describe-software/) and [release processing](https://help.zenodo.org/docs/vcs/archive-software/vcs-upload/)
+
+## Preserving the signed installers
+
+The automatic integration takes the GitHub source archive. Separately uploaded GitHub release assets require explicit verification and preservation. [Upstream release-asset issue](https://github.com/zenodo/zenodo/issues/1728)
+
+Retain the exact distributed APKs, SHA256SUMS, tag source archive, full commit and signer fingerprint together. Download the files back from GitHub, verify both signatures and run `shasum -a 256 -c SHA256SUMS`. Inspect the Zenodo record's file list before claiming binary archival. If binaries are missing, use the record's available file-amendment process with maintainer approval, or prepare a separately authorized companion software deposit containing those files and link it to the source version DOI. Describe the two package IDs, build toolchain, source commit and binary hashes. Verify the deposited downloads. A README badge update requires no new release. [Zenodo file management](https://help.zenodo.org/docs/deposit/manage-files/)
+
+## Existing and future releases
+
+Enabling integration does not establish archival of an earlier release. For a historical version, first search Zenodo for its tag and commit. If absent and preservation is authorized, download that exact tag's source and original signed files and make a clearly identified historical deposit, recording its original publication date and linking the GitHub release. Preserve historical tags and release assets.
+
+For each subsequent software release, increment the semantic version and build number, update CITATION.cff and the release notes, and remove identifiers or dates belonging to the preceding version from the new candidate. Repeat verification for the new commit and record. Cite the **version DOI** for reproducibility and the **concept DOI** when referring to the evolving project. Record the edition, build and calibration separately in methods. [Zenodo DOI versioning](https://support.zenodo.org/help/en-gb/1-upload-deposit/97-what-is-doi-versioning)

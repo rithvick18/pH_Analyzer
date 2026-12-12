@@ -1,27 +1,36 @@
-# Release configuration and checks
+# Release engineering
 
-## Android identity and signing
+## Version and build inputs
 
-Use the registered application ID for this product. The debug namespace remains unchanged so existing development installs remain usable. Set `PH_APPLICATION_ID` when building production:
+Use the reviewed Git tag or full commit in a clean checkout. Install Flutter 3.41.6 (revision `db50e20168db8fee486b9abf32fc912de3bc5b6a`, Dart 3.11.4), an Android SDK with platform 36, Android SDK build-tools 36.1.0 and a JDK compatible with Gradle 8.14 (CI uses JDK 17). Use macOS, Xcode and CocoaPods 1.16.2 for iOS. Flutter installs the Gradle wrapper on the first Android build. Keep pubspec.lock and ios/Podfile.lock under version control. A first build needs network access for SDK tools and dependencies.
 
-```sh
-export PH_APPLICATION_ID=your.registered.applicationid
-flutter build appbundle --release
-```
-
-Create `android/key.properties` locally with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Paths are relative to the Android project directory unless absolute. This file and keystores are ignored by Git. Supply them through protected CI secrets for a real release. No signing material is included in the repository.
-
-Normal release builds fail if the application ID is missing/an example or signing configuration is incomplete. `PH_UNSIGNED_VALIDATION=true flutter build apk --release` is an explicit compile-only path used by CI. Its artifact is unsigned and must not be distributed as a production release. Do not set that flag for store uploads.
-
-## Android research APK
-
-Use the separate research build for approved adult participants. Set `PH_APPLICATION_ID` to the research build's application ID ending in `.research`, provision the signing key as above, and build one universal APK.
+Use MAJOR.MINOR.PATCH for incompatible changes, added functionality and fixes respectively. Increment the integer build number across all distributed builds. Both editions use the same pubspec version and build. Match CITATION.cff and the About version to pubspec, then use the tag `vMAJOR.MINOR.PATCH-buildN`. Preserve each published tag and its files. The app's calibration schema and profile versions have separate meanings.
 
 ```sh
-flutter build apk --release --dart-define=PH_GEMINI_RESEARCH=true
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --no-pub
+flutter test --no-pub --coverage
+flutter test --no-pub --dart-define=PH_GEMINI_RESEARCH=true
+python3 tool/check_offline_assets.py
+python3 tool/check_release.py
+uvx --from cffconvert==2.0.0 cffconvert --validate
 ```
 
-On the phone, open **Settings → Gemini API key**, confirm adult research use, and choose **Test connection and save**. The user enters their own key, which the app stores in Android secure storage. Select **Send photo to Gemini** on a sample comparison to send the full photo and selected crop to Google for a dye-pad identity check. Use the approved research procedure for photo handling and distribution. CIELAB comparisons are calculated locally.
+## Android artifacts
+
+Classroom uses `io.github.rithvick18.ph_analyzer`. Research uses `io.github.rithvick18.ph_analyzer.research`. Both require the original release key. Configure the ignored android/key.properties with storeFile, storePassword, keyAlias and keyPassword. Relative paths resolve from android/. Keep the keystore outside the tracked tree.
+
+```sh
+export PH_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.1.0"
+bash tool/build_signed_apks.sh --tag v1.0.1-build6
+```
+
+The command builds each edition separately, verifies its signature and manifest using apksigner and aapt, compares the packaged assets to the source, checks the bundled notices and creates SHA256SUMS beside the APKs under local-release/. It requires an unused output directory and the historical signer. A fresh rebuild can have different binary hashes. Retain the exact approved files for distribution.
+
+On trusted release tags the GitHub workflow runs tests and platform builds before the signed build job. Configure the protected GitHub environment `android-release` with required reviewers and tag restrictions. Supply `PH_KEYSTORE_BASE64` and `PH_KEY_PROPERTIES_BASE64` as environment secrets. The latter encodes a complete Java properties file with `storeFile=release.jks` and the existing key credentials. CI uses an ephemeral runner and uploads verified files as workflow artifacts. GitHub Release publication requires an explicit maintainer action. For compile-only Android checks use `PH_UNSIGNED_VALIDATION=true flutter build apk --release --no-pub`.
+
+In the research APK, approved adult users can enter their own Gemini key under Settings. Selecting **Send photo to Gemini** submits the full photo and the dye crop. Both editions calculate color comparisons locally.
 
 ## iOS identity
 

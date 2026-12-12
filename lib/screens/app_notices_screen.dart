@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app_version.dart';
+
 import '../services/gemini_validator_service.dart';
 import '../widgets/measurement_page.dart';
 
@@ -22,6 +24,7 @@ class AppNoticesScreen extends StatelessWidget {
                 : 'Offline classroom build',
             style: text.titleLarge,
           ),
+          const Text('Version $appVersion'),
           const SizedBox(height: 8),
           const Text(
             'Color comparisons and Rf calculations run on this device, even '

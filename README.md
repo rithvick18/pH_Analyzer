@@ -4,7 +4,7 @@ A Flutter classroom app for exploring a custom pH-sensitive dye with CIELAB colo
 
 The classroom workflow operates offline. An on-device MediaPipe model suggests a dye outline. If it cannot, the student may confirm a tightly drawn dye-only rectangle. Neither selection establishes dye identity. The app requires selection of reference paper and asks the student to confirm that session controls passed. This confirmation records the student's statement and does not verify the controls. Reference and capture checks are provisional.
 
-Use **Calibration Manager** to create experimental profiles from independently known pH standards and measured dye and reference RGB. Capture both regions in the same photo or enter measured RGB values. Profiles remain experimental. The bundled profile is illustrative and is not evidence of accuracy for the paper's dye or another dye.
+Use **Calibration Manager** to create experimental profiles from independently known pH standards and measured dye and reference RGB. Capture both regions in the same photo or enter measured RGB values. Profiles remain experimental. The bundled eight-anchor profile is an experimental reference required by the app. Quantitative pH accuracy has not been independently established. Scientific validation and experimental findings belong in the Journal of Chemical Education manuscript and Supporting Information.
 
 The comparison page shows the measured RGB, differences in CIELAB, known standards and their color distances. **Copy comparison record** exports a JSON record with the image hash, selected regions, extraction method, calibration and segmentation mask. The app keeps a temporary normalized photo on the device for analysis. If exact reproduction is needed, use **Share comparison photo** to keep it with the record. New comparisons do not go into history. Earlier numerical history entries remain accessible with their original experimental labels. Avoid personal information in photos and notes.
 
@@ -32,7 +32,7 @@ The classroom APK processes photos on the device. In the research APK, choosing 
 
 ## Academic citation
 
-When reporting results, cite the software and identify the build used. Software citation metadata for pH Lens 1.0.0 (Android build 4) is available in [CITATION.cff](CITATION.cff).
+Cite the version you actually used. The citation for this source snapshot is **Rithvick K M. pH Lens (version 1.0.1, build 6) [computer software].** Record the edition and calibration profile with your methods. The classroom study build requires confirmation from study records. See the [citation metadata](CITATION.cff) and [Zenodo archiving guide](docs/zenodo_archiving.md).
 
 ## Rf Calculator
 
@@ -42,7 +42,7 @@ The app opens the photo with one lane and preplaced dots for the start line, sol
 
 Choose **Compare pH indicator colors** at launch to open the dye-paper workflow.
 
-## Android test APKs
+## Installation and published Android test APKs
 
 Download a signed APK from the [pH Lens 1.0.0 (build 4) test release](https://github.com/rithvick18/pH-Lens/releases/tag/v1.0.0-build4). Both editions require Android 7.0 or later. They install side by side, and each can update its corresponding build 3 installation.
 
@@ -64,7 +64,7 @@ Both signatures and the bundled license entries were verified. Only the research
 
 The intended SDK is Flutter 3.41.6 and Dart 3.11.4.
 
-Build 5 uses a light appearance on Android and iOS, including when the device is set to Dark Mode.
+This version retains the light appearance introduced in development build 5.
 
 ```sh
 flutter pub get --enforce-lockfile
@@ -74,4 +74,4 @@ flutter test --no-pub
 python3 tool/check_offline_assets.py
 ```
 
-Android and iOS are the intended targets. CI checks compilation using unsigned builds. iOS distribution requires a separately signed build.
+Android 7.0+ is the public APK target. The iOS project targets iOS 15+ and supports unsigned release compilation on macOS with Xcode and CocoaPods. No public iOS installer has been verified. Desktop and web scaffolding are outside the tested release targets. See the [build and signing instructions](docs/release.md) and [version history](CHANGELOG.md).

@@ -5,7 +5,20 @@ title: "pH Lens"
 authors:
   - given-names: "Rithvick"
     family-names: "K M"
-version: "1.0.0+4"
+version: "1.0.1+6"
 repository-code: "https://github.com/rithvick18/pH-Lens"
-url: "https://github.com/rithvick18/pH-Lens/releases/tag/v1.0.0-build4"
+# Publication date is pending release approval.
+abstract: >-
+  Educational Flutter application for smartphone-assisted comparison of
+  indicator colors in CIELAB using same-photo references and experimental
+  calibration profiles, and for estimating chromatographic retention factors
+  from image markers. Classroom analysis runs offline. A separate Android
+  research edition offers optional Gemini dye-pad identity checks for adults.
+keywords:
+  - chemistry education
+  - colorimetry
+  - CIELAB
+  - chromatography
+  - thin-layer chromatography
+  - mobile learning
 license: Apache-2.0

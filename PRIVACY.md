@@ -1,6 +1,6 @@
 # pH Lens privacy policy
 
-This policy describes the Android classroom and research editions of pH Lens 1.0.0 (build 4).
+This policy describes the Android classroom and research editions of pH Lens.
 
 ## Classroom measurements
 
