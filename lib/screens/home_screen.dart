@@ -286,6 +286,46 @@ class _HomeScreenState extends State<HomeScreen> {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        if (!GeminiValidatorService.researchBuild) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              label:
+                  '100% on-device processing. No photos or data leave this device.',
+              child: Container(
+                key: const Key('on_device_badge'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.verified_user_outlined,
+                      size: 16,
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '100% On-Device · No Data Transfer',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
         ClipRRect(
           borderRadius: BorderRadius.circular(12),

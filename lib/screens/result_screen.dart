@@ -203,40 +203,28 @@ class _ResultScreenState extends State<ResultScreen>
     }
   }
 
-  String _getPhCategory(double ph) => LabTheme.getPhCategory(ph);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: LabTheme.bgDark,
-        appBar: AppBar(
-          backgroundColor: LabTheme.surfaceCard,
-          title: const Text(
-            'Estimating pH on this device…',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
+        appBar: AppBar(title: const Text('Estimating pH on this device…')),
         body: const Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircularProgressIndicator(color: LabTheme.cyanAccent),
+              CircularProgressIndicator(),
               SizedBox(height: 20),
               Text(
                 'Analyzing the selected regions…',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               SizedBox(height: 8),
               Text(
                 'This photo stays on your device.',
-                style: TextStyle(color: Colors.white54, fontSize: 13),
+                style: TextStyle(fontSize: 13),
               ),
             ],
           ),
@@ -246,30 +234,19 @@ class _ResultScreenState extends State<ResultScreen>
 
     if (_errorMessage != null) {
       return Scaffold(
-        backgroundColor: LabTheme.bgDark,
-        appBar: AppBar(
-          backgroundColor: LabTheme.surfaceCard,
-          title: const Text(
-            'Analysis Error',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
+        appBar: AppBar(title: const Text('Analysis Error')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.error_outline,
-                  color: Colors.redAccent,
-                  size: 64,
-                ),
+                Icon(Icons.error_outline, color: colors.error, size: 64),
                 const SizedBox(height: 16),
                 Text(
                   _errorMessage!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: colors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
@@ -285,19 +262,10 @@ class _ResultScreenState extends State<ResultScreen>
 
     final double ph = _predictedPh ?? 7.0;
     final Color phColor = LabTheme.getPhColor(ph);
-    final String category = _getPhCategory(ph);
+    final String category = LabTheme.getPhCategory(ph);
 
     return Scaffold(
-      backgroundColor: LabTheme.bgDark,
-      appBar: AppBar(
-        backgroundColor: LabTheme.surfaceCard,
-        surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Analysis Results',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Analysis Results')),
       body: SafeArea(
         child: FadeTransition(
           opacity: _fadeAnim,
@@ -310,24 +278,20 @@ class _ResultScreenState extends State<ResultScreen>
                 children: [
                   Text(
                     'Calibration: ${widget.calibrationName}',
-                    style: const TextStyle(color: Colors.white70),
+                    style: TextStyle(color: colors.onSurfaceVariant),
                   ),
-                  _buildHeroPhGauge(ph, phColor, category),
+                  _buildHeroPhGauge(colors, ph, phColor, category),
                   const SizedBox(height: 24),
                   const Text(
                     'Extracted ROIs & Spectral Samplers',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
                         child: _buildPatchCard(
-                          theme,
+                          colors,
                           title: 'Dye Pad Sample',
                           thumbnail: _dyeThumbnail,
                           rgb: _dyeRgb,
@@ -337,7 +301,7 @@ class _ResultScreenState extends State<ResultScreen>
                       const SizedBox(width: 16),
                       Expanded(
                         child: _buildPatchCard(
-                          theme,
+                          colors,
                           title: widget.bgRect != null
                               ? 'Reference Paper'
                               : 'Reference White',
@@ -349,9 +313,9 @@ class _ResultScreenState extends State<ResultScreen>
                     ],
                   ),
                   const SizedBox(height: 24),
-                  _buildColorimetrySection(theme),
+                  _buildColorimetrySection(colors),
                   const SizedBox(height: 24),
-                  _buildExplanationCard(theme),
+                  _buildExplanationCard(colors),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -387,55 +351,29 @@ class _ResultScreenState extends State<ResultScreen>
                   const SizedBox(height: 28),
                   const Text(
                     'Record & Export Analysis',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _noteController,
                     maxLines: 2,
                     maxLength: 500,
-                    style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
                       hintText:
                           'Add note (e.g. soil sample #3, well water tap)',
-                      hintStyle: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.4),
-                      ),
                       filled: true,
-                      fillColor: LabTheme.surfaceCard,
+                      fillColor: colors.surfaceContainerLowest,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(
-                          color: LabTheme.borderDark,
-                        ),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(
-                          color: LabTheme.borderDark,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(
-                          color: LabTheme.cyanAccent,
-                        ),
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.note_add_outlined,
-                        color: LabTheme.cyanAccent,
-                      ),
+                      prefixIcon: const Icon(Icons.note_add_outlined),
                     ),
                   ),
                   const SizedBox(height: 20),
                   Row(
                     children: [
                       Expanded(
-                        child: ElevatedButton.icon(
+                        child: FilledButton.icon(
                           onPressed:
                               (_isSaved || _isSaving || _predictedPh == null)
                               ? null
@@ -446,7 +384,6 @@ class _ResultScreenState extends State<ResultScreen>
                                   height: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
                                   ),
                                 )
                               : Icon(
@@ -458,18 +395,6 @@ class _ResultScreenState extends State<ResultScreen>
                             _isSaved ? 'Saved to History' : 'Save to History',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            backgroundColor: _isSaved
-                                ? LabTheme.phNeutralGreen
-                                : LabTheme.cyanAccent,
-                            foregroundColor: _isSaved
-                                ? Colors.white
-                                : LabTheme.bgDark,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -478,26 +403,10 @@ class _ResultScreenState extends State<ResultScreen>
                           onPressed: _predictedPh == null || _isSharing
                               ? null
                               : _shareReport,
-                          icon: const Icon(
-                            Icons.share,
-                            color: LabTheme.cyanAccent,
-                          ),
+                          icon: const Icon(Icons.share),
                           label: const Text(
                             'Share Report',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: LabTheme.cyanAccent,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            side: const BorderSide(
-                              color: LabTheme.cyanAccent,
-                              width: 1.5,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
+                            style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -510,15 +419,6 @@ class _ResultScreenState extends State<ResultScreen>
                     },
                     icon: const Icon(Icons.home),
                     label: const Text('Analyze Another Image'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: LabTheme.surfaceElevated,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: LabTheme.borderDark),
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -529,212 +429,205 @@ class _ResultScreenState extends State<ResultScreen>
     );
   }
 
-  Widget _buildHeroPhGauge(double ph, Color phColor, String category) {
-    return GlassContainer(
-      padding: const EdgeInsets.all(28),
-      borderRadius: 28,
-      blur: 16,
-      color: LabTheme.surfaceCard.withValues(alpha: 0.8),
-      borderColor: phColor.withValues(alpha: 0.5),
-      boxShadow: [
-        BoxShadow(
-          color: phColor.withValues(alpha: 0.25),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
+  Widget _buildHeroPhGauge(
+    ColorScheme colors,
+    double ph,
+    Color phColor,
+    String category,
+  ) {
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      color: colors.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(color: phColor.withValues(alpha: 0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              decoration: BoxDecoration(
+                color: phColor.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: phColor.withValues(alpha: 0.6)),
+              ),
+              child: Text(
+                category.toUpperCase(),
+                style: TextStyle(
+                  color: phColor,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                  letterSpacing: 1.4,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 170,
+                  height: 170,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        phColor.withValues(alpha: 0.12),
+                        phColor.withValues(alpha: 0.03),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 150,
+                  height: 150,
+                  child: CircularProgressIndicator(
+                    value: (ph / 14.0).clamp(0.0, 1.0),
+                    strokeWidth: 10,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(phColor),
+                    strokeCap: StrokeCap.round,
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'pH',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: colors.onSurfaceVariant,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    Text(
+                      ph.toStringAsFixed(1),
+                      style: TextStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w900,
+                        color: phColor,
+                        height: 1.0,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '0.0 (Acidic)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  '7.0 (Neutral)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  '14.0 (Alkaline)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-      ],
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-            decoration: BoxDecoration(
-              color: phColor.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: phColor.withValues(alpha: 0.6)),
-            ),
-            child: Text(
-              category.toUpperCase(),
-              style: TextStyle(
-                color: phColor,
-                fontWeight: FontWeight.w900,
-                fontSize: 13,
-                letterSpacing: 1.4,
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 170,
-                height: 170,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      phColor.withValues(alpha: 0.3),
-                      phColor.withValues(alpha: 0.05),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 150,
-                height: 150,
-                child: CircularProgressIndicator(
-                  value: (ph / 14.0).clamp(0.0, 1.0),
-                  strokeWidth: 10,
-                  backgroundColor: LabTheme.borderDark.withValues(alpha: 0.5),
-                  valueColor: AlwaysStoppedAnimation<Color>(phColor),
-                  strokeCap: StrokeCap.round,
-                ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'pH',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white.withValues(alpha: 0.6),
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                  Text(
-                    ph.toStringAsFixed(1),
-                    style: TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w900,
-                      color: phColor,
-                      height: 1.0,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '0.0 (Acidic)',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.5),
-                ),
-              ),
-              Text(
-                '7.0 (Neutral)',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.5),
-                ),
-              ),
-              Text(
-                '14.0 (Alkaline)',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.5),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }
 
   Widget _buildPatchCard(
-    ThemeData theme, {
+    ColorScheme colors, {
     required String title,
     required Uint8List? thumbnail,
     required List<int>? rgb,
     required Color borderColor,
   }) {
-    return GlassContainer(
-      padding: const EdgeInsets.all(14),
-      borderRadius: 20,
-      color: LabTheme.surfaceCard.withValues(alpha: 0.8),
-      borderColor: borderColor.withValues(alpha: 0.5),
-      child: Column(
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: borderColor.withValues(alpha: 0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            height: 70,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: LabTheme.borderDark),
+            const SizedBox(height: 10),
+            Container(
+              height: 70,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: thumbnail != null
+                  ? Image.memory(thumbnail, fit: BoxFit.cover)
+                  : Center(
+                      child: Icon(
+                        Icons.image_not_supported,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: thumbnail != null
-                ? Image.memory(thumbnail, fit: BoxFit.cover)
-                : const Center(
-                    child: Icon(
-                      Icons.image_not_supported,
-                      color: Colors.white38,
+            const SizedBox(height: 10),
+            if (rgb != null)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildSwatch(rgb, colors.outline),
+                  const SizedBox(width: 6),
+                  Text(
+                    'RGB(${rgb[0]}, ${rgb[1]}, ${rgb[2]})',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-          ),
-          const SizedBox(height: 10),
-          if (rgb != null)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: Color.fromRGBO(rgb[0], rgb[1], rgb[2], 1.0),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white54, width: 0.5),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'RGB(${rgb[0]}, ${rgb[1]}, ${rgb[2]})',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-        ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildColorimetrySection(ThemeData theme) {
-    if (_dyeRgb == null) return const SizedBox.shrink();
+  Widget _buildColorimetrySection(ColorScheme colors) {
+    final dyeRgb = _dyeRgb;
+    if (dyeRgb == null) return const SizedBox.shrink();
 
-    final labDye = ColorConverter.rgbToLab(_dyeRgb!);
+    final referenceRgb = _bgRgb ?? const [245, 245, 240];
+    final labDye = ColorConverter.rgbToLab(dyeRgb);
     final labBg = _bgRgb != null
         ? ColorConverter.rgbToLab(_bgRgb!)
         : [96.0, -0.5, 2.0];
-    final deltaLab = ColorConverter.deltaLab(
-      _dyeRgb!,
-      _bgRgb ?? [245, 245, 240],
-    );
+    final deltaLab = ColorConverter.deltaLab(dyeRgb, referenceRgb);
 
     final String metricsSummary =
         '''
-Dye RGB: (${_dyeRgb![0]}, ${_dyeRgb![1]}, ${_dyeRgb![2]})
+Dye RGB: (${dyeRgb.join(', ')})
 Dye Lab: L*=${labDye[0].toStringAsFixed(1)}, a*=${labDye[1].toStringAsFixed(1)}, b*=${labDye[2].toStringAsFixed(1)}
-Ref RGB: (${_bgRgb?[0] ?? 245}, ${_bgRgb?[1] ?? 245}, ${_bgRgb?[2] ?? 240})
+Ref RGB: (${referenceRgb.join(', ')})
 Ref Lab: L*=${labBg[0].toStringAsFixed(1)}, a*=${labBg[1].toStringAsFixed(1)}, b*=${labBg[2].toStringAsFixed(1)}
 Delta Lab: ΔL*=${deltaLab[0].toStringAsFixed(1)}, Δa*=${deltaLab[1].toStringAsFixed(1)}, Δb*=${deltaLab[2].toStringAsFixed(1)}
 '''
@@ -746,27 +639,20 @@ Delta Lab: ΔL*=${deltaLab[0].toStringAsFixed(1)}, Δa*=${deltaLab[1].toStringAs
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Colorimetry & CIELAB Metrics',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+            const Expanded(
+              child: Text(
+                'Colorimetry & CIELAB Metrics',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ),
             IconButton(
-              icon: const Icon(
-                Icons.copy_rounded,
-                color: LabTheme.cyanAccent,
-                size: 20,
-              ),
+              icon: const Icon(Icons.copy_rounded, size: 20),
               tooltip: 'Copy Metrics to Clipboard',
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: metricsSummary));
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Colorimetry metrics copied to clipboard!'),
-                    backgroundColor: LabTheme.cyanAccent,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -775,91 +661,116 @@ Delta Lab: ΔL*=${deltaLab[0].toStringAsFixed(1)}, Δa*=${deltaLab[1].toStringAs
           ],
         ),
         const SizedBox(height: 8),
-        GlassContainer(
-          padding: const EdgeInsets.all(16),
-          borderRadius: 20,
-          color: LabTheme.surfaceCard.withValues(alpha: 0.8),
-          borderColor: LabTheme.borderDark,
-          child: Column(
-            children: [
-              _buildMetricRow(
-                'Dye Pad RGB',
-                '(${_dyeRgb![0]}, ${_dyeRgb![1]}, ${_dyeRgb![2]})',
-                Color.fromRGBO(_dyeRgb![0], _dyeRgb![1], _dyeRgb![2], 1.0),
-              ),
-              const Divider(color: LabTheme.borderDark, height: 20),
-              _buildMetricRow(
-                'Dye Pad CIELAB',
-                'L*: ${labDye[0].toStringAsFixed(1)}  a*: ${labDye[1].toStringAsFixed(1)}  b*: ${labDye[2].toStringAsFixed(1)}',
-                LabTheme.cyanAccent,
-              ),
-              const Divider(color: LabTheme.borderDark, height: 20),
-              _buildMetricRow(
-                'Ref Paper RGB',
-                '(${_bgRgb?[0] ?? 245}, ${_bgRgb?[1] ?? 245}, ${_bgRgb?[2] ?? 240})',
-                Color.fromRGBO(
-                  _bgRgb?[0] ?? 245,
-                  _bgRgb?[1] ?? 245,
-                  _bgRgb?[2] ?? 240,
-                  1.0,
+        Card.outlined(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                _buildMetricRow(
+                  colors,
+                  'Dye Pad RGB',
+                  '(${dyeRgb.join(', ')})',
+                  rgb: dyeRgb,
                 ),
-              ),
-              const Divider(color: LabTheme.borderDark, height: 20),
-              _buildMetricRow(
-                'Delta CIELAB (Δ)',
-                'ΔL*: ${deltaLab[0].toStringAsFixed(1)}  Δa*: ${deltaLab[1].toStringAsFixed(1)}  Δb*: ${deltaLab[2].toStringAsFixed(1)}',
-                LabTheme.tealAccent,
-              ),
-            ],
+                const Divider(height: 20),
+                _buildMetricRow(
+                  colors,
+                  'Dye Pad CIELAB',
+                  'L*: ${labDye[0].toStringAsFixed(1)}  a*: ${labDye[1].toStringAsFixed(1)}  b*: ${labDye[2].toStringAsFixed(1)}',
+                ),
+                const Divider(height: 20),
+                _buildMetricRow(
+                  colors,
+                  'Ref Paper RGB',
+                  '(${referenceRgb.join(', ')})',
+                  rgb: referenceRgb,
+                ),
+                const Divider(height: 20),
+                _buildMetricRow(
+                  colors,
+                  'Delta CIELAB (Δ)',
+                  'ΔL*: ${deltaLab[0].toStringAsFixed(1)}  Δa*: ${deltaLab[1].toStringAsFixed(1)}  Δb*: ${deltaLab[2].toStringAsFixed(1)}',
+                ),
+              ],
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildMetricRow(String label, String value, Color indicatorColor) {
+  Widget _buildSwatch(List<int> rgb, Color borderColor) {
+    return Container(
+      width: 12,
+      height: 12,
+      decoration: BoxDecoration(
+        color: Color.fromRGBO(rgb[0], rgb[1], rgb[2], 1.0),
+        shape: BoxShape.circle,
+        border: Border.all(color: borderColor, width: 0.5),
+      ),
+    );
+  }
+
+  Widget _buildMetricRow(
+    ColorScheme colors,
+    String label,
+    String value, {
+    List<int>? rgb,
+  }) {
     return Wrap(
       spacing: 12,
       runSpacing: 6,
       alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           label,
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            color: indicatorColor,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (rgb != null) ...[
+              _buildSwatch(rgb, colors.outline),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildExplanationCard(ThemeData theme) {
-    return GlassContainer(
-      padding: const EdgeInsets.all(16),
-      borderRadius: 18,
-      color: LabTheme.surfaceCard.withValues(alpha: 0.6),
-      borderColor: LabTheme.borderDark,
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle_outline, color: LabTheme.cyanAccent),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Color differences (ΔL*, Δa*, Δb*) against the selected reference were mapped using a natural cubic spline over ${widget.calibrationName} anchors to estimate pH. Strip identity and accuracy are not independently validated.',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                height: 1.3,
+  Widget _buildExplanationCard(ColorScheme colors) {
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.check_circle_outline, color: colors.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Color differences (ΔL*, Δa*, Δb*) against the selected reference were mapped using a natural cubic spline over ${widget.calibrationName} anchors to estimate pH. Strip identity and accuracy are not independently validated.',
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
+                  fontSize: 12,
+                  height: 1.3,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

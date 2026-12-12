@@ -49,28 +49,22 @@ class MeasurementApp extends StatelessWidget {
     return MaterialApp(
       title: 'pH Lens',
       debugShowCheckedModeBanner: false,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
-      themeMode: ThemeMode.system,
+      theme: _theme(),
+      themeMode: ThemeMode.light,
       home: MeasurementSelector(
         buildPh: (photo) => AppInitializer(interruptedPhoto: photo),
       ),
     );
   }
 
-  static ThemeData _theme(Brightness brightness) {
-    final colors = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF376B5D),
-      brightness: brightness,
-    );
+  static ThemeData _theme() {
+    final colors = ColorScheme.fromSeed(seedColor: const Color(0xFF376B5D));
     final theme = ThemeData(useMaterial3: true, colorScheme: colors);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
     );
     return theme.copyWith(
-      scaffoldBackgroundColor: brightness == Brightness.light
-          ? const Color(0xFFFAFAF7)
-          : colors.surface,
+      scaffoldBackgroundColor: const Color(0xFFFAFAF7),
       appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
       textTheme: theme.textTheme.copyWith(
         headlineMedium: theme.textTheme.headlineMedium?.copyWith(

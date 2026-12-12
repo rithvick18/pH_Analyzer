@@ -27,10 +27,18 @@ On the phone, open **Settings → Gemini API key**, confirm adult research use, 
 
 The project keeps the existing development team and development bundle identifiers. Select the owner's registered production bundle ID and signing profile in Xcode before archiving. CI runs `flutter build ios --release --no-codesign` only; this checks compilation, not distribution readiness.
 
+To update a development-signed install on a paired iPhone, use the same signing team and bundle identifier as the installed app:
+
+```sh
+flutter build ios --release
+xcrun devicectl device install app --device "<device-id>" build/ios/iphoneos/Runner.app
+```
+
 ## Required verification
 
 - CI passes formatting, analysis, regression tests, offline asset checks, and unsigned Android/iOS compilation.
 - On real Android and iOS devices: grant/deny/revoke camera permission; background/resume; rotate; navigate away during initialization; choose gallery photos; cancel selection; capture/confirm/save/reopen/share; try offline mode; test interrupted Android image picking.
+- With system Dark Mode enabled, verify that launch, measurement screens, and results use the light appearance.
 - Select known colored image patches in portrait, landscape, and EXIF-rotated photos. Verify selected pixels, thumbnails, stored overlays, and PDF annotations agree.
 - Verify camera failure never shows or records a demo without explicit selection. Verify every demo, unvalidated result, and legacy record stays identified after saving and sharing.
 - Test missing/corrupted history, storage exhaustion, interrupted saves, older records, orphan cleanup, and user-controlled deletion. Do not erase history to hide an initialization failure.

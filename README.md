@@ -64,6 +64,8 @@ Both signatures and the bundled license entries were verified. Only the research
 
 The intended SDK is Flutter 3.41.6 and Dart 3.11.4.
 
+Build 5 uses a light appearance on Android and iOS, including when the device is set to Dark Mode.
+
 ```sh
 flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed lib test

@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:ph_analyzer/main.dart';
 import 'package:ph_analyzer/models/prediction_record.dart';
 import 'package:ph_analyzer/screens/home_screen.dart';
 import 'package:ph_analyzer/screens/live_camera_screen.dart';
+import 'package:ph_analyzer/services/gemini_validator_service.dart';
 
 void main() {
   late Directory directory;
@@ -29,12 +31,30 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  testWidgets('measurement selector stays light when the system is dark', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    await tester.pumpWidget(const MeasurementApp());
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.text('Choose a measurement'));
+    expect(Theme.of(context).brightness, Brightness.light);
+  });
+
   testWidgets('home shows estimate workflow without fake confidence', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await tester.pump();
     expect(find.text('Scan Dye Paper'), findsOneWidget);
+    final offlineBadge = GeminiValidatorService.researchBuild
+        ? findsNothing
+        : findsOneWidget;
+    expect(find.byKey(const Key('on_device_badge')), offlineBadge);
+    expect(find.text('100% On-Device · No Data Transfer'), offlineBadge);
     expect(find.text('94%'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
